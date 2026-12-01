@@ -354,13 +354,12 @@ def summarize_weather(
 ) -> Confirmed:
     """Summarise a ``WEATHER`` table for ranking and dry-day checks."""
     rain = df.filter(pl.col("L50") > cfg.weather.l50_km_threshold)
-    tz = cfg.session.tz
 
-    def et(col: str, fn: str) -> str | None:
+    def et(fn: str) -> str | None:
         if rain.height == 0:
             return None
         t = getattr(rain["minute_utc"], fn)()
-        return str(t.astimezone(cfg.session.zone).strftime("%H:%M")) + f" {tz.split('/')[-1]}"
+        return str(t.astimezone(cfg.session.zone).strftime("%H:%M"))
 
     return Confirmed(
         day=day,
@@ -373,8 +372,8 @@ def summarize_weather(
         peak_L50_wide=float(df["L50_wide"].max() or 0.0),  # type: ignore[arg-type]
         hail_bb_minutes=int(df["hail_or_brightband"].sum()),
         missing_slots=missing_slots,
-        first_rain_minute=et("minute_utc", "min"),
-        last_rain_minute=et("minute_utc", "max"),
+        first_rain_minute=et("min"),
+        last_rain_minute=et("max"),
     )
 
 

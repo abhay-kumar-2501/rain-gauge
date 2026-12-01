@@ -52,7 +52,7 @@ def labels(
     sampler: CorridorSampler, rate: np.ndarray, flag: np.ndarray | None = None
 ) -> FieldLabels:
     flags = sampler.sample_flags(flag) if flag is not None else None
-    return field_labels(T0, sampler.sample(rate), flags, sampler.corridor)
+    return field_labels(T0, sampler.sample(rate), flags, sampler.corridor, l50_km=10, l25_km=10)
 
 
 # --- FR-04 known-storm fixture --------------------------------------------------------------
@@ -137,20 +137,45 @@ def test_dominant_type() -> None:
     assert dominant_type(f([7, 6, 6], dtype=np.int16)) is PrecipType.CONVECTIVE
 
 
-def test_hail_flag_only_counts_heavy_rain(sampler: CorridorSampler, corridor: Corridor) -> None:
+def test_precip_type_describes_the_heavy_rain(sampler: CorridorSampler, corridor: Corridor) -> None:
     rate, flag = empty_field(), empty_field()
+    for along in range(100, 1100, 20):  # widespread light warm-stratiform rain
+        lon, lat = point_at(corridor, along, 0)
+        add_cell(rate, lon, lat, radius_km=6, rate=5)
+        add_cell(flag, lon, lat, radius_km=6, rate=1)
+    lon, lat = point_at(corridor, 610, 0)
+    add_cell(rate, lon, lat, radius_km=3, rate=80)
+    add_cell(flag, lon, lat, radius_km=3, rate=6)
+    assert labels(sampler, rate, flag).precip_type is PrecipType.CONVECTIVE
+    no_heavy = np.where(rate > 25, 5, rate).astype(np.float32)
+    assert labels(sampler, no_heavy, flag).precip_type is PrecipType.WARM_STRATIFORM
+
+
+def test_hail_flag_marks_labels_that_depend_on_hail(
+    sampler: CorridorSampler, corridor: Corridor
+) -> None:
     lon, lat = point_at(corridor, 400, 0)
-    add_cell(rate, lon, lat, radius_km=4, rate=20)
-    add_cell(flag, lon, lat, radius_km=4, rate=7)  # hail, but only 20 mm/h
+    rate = add_cell(empty_field(), lon, lat, radius_km=8, rate=80)  # L50 ~ 16 km
+    # A small hail core inside a convective cell: the label survives without it.
+    flag = add_cell(empty_field(), lon, lat, radius_km=8, rate=6)
+    add_cell(flag, lon, lat, radius_km=1.5, rate=7)
     lab = labels(sampler, rate, flag)
-    assert lab.hail_or_brightband is False
-    assert lab.precip_type is PrecipType.HAIL
-    add_cell(rate, lon, lat, radius_km=2, rate=80)
+    assert lab.L50 > 10 and lab.hail_or_brightband is False
+    # The whole cell flagged hail: without it there is no rain minute.
+    flag = add_cell(empty_field(), lon, lat, radius_km=8, rate=7)
     assert labels(sampler, rate, flag).hail_or_brightband is True
-    add_cell(flag, lon, lat, radius_km=4, rate=10)  # cool stratiform: bright-band proxy
+    # Cool stratiform (bright-band proxy) counts the same way.
+    flag = add_cell(empty_field(), lon, lat, radius_km=8, rate=10)
     assert labels(sampler, rate, flag).hail_or_brightband is True
-    add_cell(flag, lon, lat, radius_km=4, rate=6)
-    assert labels(sampler, rate, flag).hail_or_brightband is False
+    # Hail on light rain creates no label, so nothing is flagged.
+    light = add_cell(empty_field(), lon, lat, radius_km=8, rate=20)
+    assert labels(sampler, light, flag).hail_or_brightband is False
+
+
+def test_flags_need_thresholds(sampler: CorridorSampler) -> None:
+    rate, flag = empty_field(), empty_field()
+    with pytest.raises(ValueError, match="l50_km"):
+        field_labels(T0, sampler.sample(rate), sampler.sample_flags(flag), sampler.corridor)
 
 
 # --- holding the 2-minute field -----------------------------------------------------------

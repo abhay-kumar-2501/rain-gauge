@@ -17,15 +17,21 @@ or threshold. Then, for one field:
   cross-section separately) keeps ``L`` a property of one plausible route.
 * ``L25_wide`` / ``L50_wide``: the same with +-``sensitivity_buffer_km`` (25 km), the
   pre-registered geometry-sensitivity labels (PRECOMMIT.md item f).
-* ``precip_type``: the most frequent PrecipFlag class among precipitating samples
-  (flag > 0) within +-``buffer_km``; ``none`` if no sample precipitates, ``no_coverage`` if
-  no sample has coverage. Ties go to the more severe class (order of
-  :data:`SEVERITY`).
-* ``hail_or_brightband``: true when any +-``buffer_km`` sample with rain above 25 mm/h is
-  flagged hail (7) or cool stratiform (10). PrecipFlag has no bright-band class; "cool
-  stratiform" is MRMS's stratiform rain in a cool column, where the melting-layer bright
-  band can inflate radar rain rates. This is a **proxy** documented as such; it only flags
-  minutes whose heavy-rain labels (L25/L50) might be overestimated.
+* ``precip_type``: the most frequent PrecipFlag class within +-``buffer_km`` among the
+  samples with rain above 25 mm/h, or, if there are none, among all precipitating samples
+  (flag > 0); ``none`` if no sample precipitates, ``no_coverage`` if no sample has
+  coverage. Ties go to the more severe class (order of :data:`SEVERITY`). Restricting to
+  heavy rain first makes the type describe the rain that drives the labels, not the
+  light rain that covers most of a 1,181 km path on a wet day.
+* ``hail_or_brightband``: true when the minute's binary rain labels **depend on** samples
+  where radar overestimates rain: ``L50 > weather.l50_km_threshold`` or
+  ``L25 > weather.l25_km_threshold`` holds, but no longer holds once samples flagged hail
+  (7) or cool stratiform (10) are treated as dry. PrecipFlag has no bright-band class;
+  "cool stratiform" (stratiform rain under a low melting layer) is used as the bright-band
+  **proxy**. Results "with and without" these minutes (PRD) then drop exactly the minutes
+  whose rain label hail or bright band could have created. (A simpler "any hail sample
+  above 25 mm/h" rule flagged every rain minute of the 2025 storm days, because small
+  hail cores sit inside nearly every convective line along a 1,181 km path.)
 * ``rain_secondary``: ``L25`` > ``weather.l25_km_threshold`` (10 km).
 
 Minutes: one row per regular-session minute (09:30-16:00 ET, untrimmed; P7 trims). Minute
@@ -180,8 +186,16 @@ def field_labels(
     rate: FloatArray,
     flags: npt.NDArray[np.int16] | None,
     corridor: Corridor,
+    *,
+    l50_km: float | None = None,
+    l25_km: float | None = None,
 ) -> FieldLabels:
-    """Labels for one sampled field (``rate``/``flags`` from :class:`CorridorSampler`)."""
+    """Labels for one sampled field (``rate``/``flags`` from :class:`CorridorSampler`).
+
+    ``l50_km`` / ``l25_km`` (``weather.l50_km_threshold`` / ``l25_km_threshold``) are
+    needed only with ``flags``, for ``hail_or_brightband``. Without ``flags`` (the coarse
+    storm scan) ``precip_type`` and ``hail_or_brightband`` are None.
+    """
     near = corridor.offset_mask(corridor.buffer_km)
     wide = corridor.offset_mask(corridor.sensitivity_buffer_km)
     ds = corridor.ds_km
@@ -191,16 +205,25 @@ def field_labels(
         raise MrmsError(f"{valid_utc}: no valid radar on the corridor")
     precip_type: PrecipType | None = None
     hail_bb: bool | None = None
+    l25 = path_length(rate, near, ds, RATE_25)
+    l50 = path_length(rate, near, ds, RATE_50)
     if flags is not None:
+        if l50_km is None or l25_km is None:
+            raise ValueError("hail_or_brightband needs l50_km and l25_km")
         flags_near = flags[near]
-        precip_type = dominant_type(flags_near)
         heavy = np.nan_to_num(rate_near, nan=-1.0) > RATE_25
-        hail_bb = bool(np.isin(flags_near[heavy], (FLAG_HAIL, FLAG_COOL_STRATIFORM)).any())
+        precip_type = dominant_type(flags_near[heavy] if heavy.any() else flags_near)
+        suspect = np.isin(flags, (FLAG_HAIL, FLAG_COOL_STRATIFORM))
+        clean = np.where(suspect, 0.0, rate)
+        hail_bb = bool(
+            (l50 > l50_km and path_length(clean, near, ds, RATE_50) <= l50_km)
+            or (l25 > l25_km and path_length(clean, near, ds, RATE_25) <= l25_km)
+        )
     return FieldLabels(
         valid_utc=valid_utc,
         Rmax_path=float(np.nanmax(rate_near)),
-        L25=path_length(rate, near, ds, RATE_25),
-        L50=path_length(rate, near, ds, RATE_50),
+        L25=l25,
+        L50=l50,
         L25_wide=path_length(rate, wide, ds, RATE_25),
         L50_wide=path_length(rate, wide, ds, RATE_50),
         Rmax_wide=float(np.nanmax(rate[wide])),
@@ -353,7 +376,9 @@ def local_pairs(paths: Paths, day: date) -> tuple[Iterator[SlotPair], list[Manif
     return gen(), rows
 
 
-def label_pairs(pairs: Iterable[SlotPair], sampler: CorridorSampler) -> list[FieldLabels]:
+def label_pairs(
+    pairs: Iterable[SlotPair], sampler: CorridorSampler, cfg: ProjectConfig
+) -> list[FieldLabels]:
     """Decode, sample and label every slot pair."""
     out: list[FieldLabels] = []
     for p in pairs:
@@ -363,7 +388,12 @@ def label_pairs(pairs: Iterable[SlotPair], sampler: CorridorSampler) -> list[Fie
         check_grid(grid_f, sampler.grid)
         out.append(
             field_labels(
-                p.valid_utc, sampler.sample(rate), sampler.sample_flags(flag), sampler.corridor
+                p.valid_utc,
+                sampler.sample(rate),
+                sampler.sample_flags(flag),
+                sampler.corridor,
+                l50_km=cfg.weather.l50_km_threshold,
+                l25_km=cfg.weather.l25_km_threshold,
             )
         )
     return out
@@ -385,11 +415,11 @@ def compute_day(
     if store is not None:
         entries = session_plan(store, cfg, day)
         manifest: list[ManifestRow] = []
-        fields = label_pairs(stream_pairs(store, entries, manifest), sampler)
+        fields = label_pairs(stream_pairs(store, entries, manifest), sampler, cfg)
         write_manifest(manifest_path(paths, day), manifest_frame(manifest))
     else:
         pairs, manifest = local_pairs(paths, day)
-        fields = label_pairs(pairs, sampler)
+        fields = label_pairs(pairs, sampler, cfg)
     minutes = session_minutes(cfg, day)
     held = hold_to_minutes(fields, minutes)
     return weather_frame(minutes, held, cfg), manifest
