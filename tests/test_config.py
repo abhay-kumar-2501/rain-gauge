@@ -45,11 +45,12 @@ def test_committed_config_loads() -> None:
     assert cfg.datasets.equities.symbols == ("SPY",)
     assert cfg.corridor.from_ == "Aurora_IL"
     assert cfg.corridor.sensitivity_buffer_km == 25
-    assert cfg.budget_usd_ceiling == 25
+    assert cfg.budget_usd_ceiling == 50
     assert cfg.gate0.mode_window_ms == (3.9, 4.6)
     assert cfg.secondary.K_extended == 6
     assert cfg.histogram.bin_slice(cfg.secondary.alt_baseline_ms) == slice(32, 88)
-    assert cfg.outcome is None
+    # The committed outcome is written by `make killtest --write-outcome`, so it is not
+    # asserted here; test_outcome_unset covers the unset case on a temp config.
     assert cfg.killtest.permutations == 5000
 
 
@@ -82,6 +83,11 @@ def test_explicit_path_beats_env(
 ) -> None:
     monkeypatch.setenv(CONFIG_ENV_VAR, str(tmp_path / "missing.yaml"))
     assert load_config(REPO_ROOT / "config" / "project.yaml").killtest.permutations == 5000
+
+
+def test_outcome_unset(tmp_path: Path, raw: dict[str, Any]) -> None:
+    raw["outcome"] = None
+    assert load_config(_write(tmp_path, raw)).outcome is None
 
 
 def test_outcome_values(tmp_path: Path, raw: dict[str, Any]) -> None:
