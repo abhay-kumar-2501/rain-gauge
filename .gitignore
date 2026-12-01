@@ -1,0 +1,44 @@
+# --- Project data (never committed; see docs/prd/03-build-spec.md) ---
+data/
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
+
+# --- Node / site ---
+node_modules/
+site/node_modules/
+site/.svelte-kit/
+site/build/
+npm-debug.log*
+
+# --- macOS ---
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# --- Editors ---
+.idea/
+.vscode/
+*.swp
