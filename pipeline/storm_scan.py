@@ -754,10 +754,13 @@ def write_config_dates(path: Path, values: dict[str, list[date]]) -> None:
     new = text
     for key, days in values.items():
         rendered = "[" + ", ".join(d.isoformat() for d in days) + "]"
-        pattern = re.compile(rf"^(  {key}:)(\s*)\[[^\]\n]*\]", re.MULTILINE)
-        if not pattern.search(new):
+        pattern = re.compile(rf"^(  {key}:)\s*\[[^\]\n]*\][ \t]*(#?)", re.MULTILINE)
+        m = pattern.search(new)
+        if m is None:
             raise ConfigError(f"dates.{key} not found as a flow list in {path}")
-        new = pattern.sub(f"\\g<1> {rendered}", new, count=1)
+        # One space after the key; a trailing comment keeps two spaces before its '#'.
+        line = f"{m.group(1)} {rendered}" + ("  #" if m.group(2) else "")
+        new = new[: m.start()] + line + new[m.end() :]
     tmp = path.with_suffix(".yaml.tmp")
     tmp.write_text(new, encoding="utf-8")
     try:
