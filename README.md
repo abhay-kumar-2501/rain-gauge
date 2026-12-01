@@ -1,28 +1,26 @@
-# Does heavy rain slow Wall Street's fastest connection? I checked. No detectable slowdown.
+# Does heavy rain slow Wall Street's fastest connection?
+
+**No. Not by any amount I could detect.**
 
 <p align="center">
   <img src="results/figures/hero_rain_vs_dry.png" width="100%"
        alt="Two nearly identical curves: how fast prices in New Jersey react to price moves in Chicago, during heavy rain on the route and on matched dry days. Both peak just under 4 milliseconds; neither shows a bump near the 6.5 millisecond fiber delay.">
 </p>
 
-<sub>Chart: real exchange data, not a simulation. Each curve is scaled so the area from 3.8
-to 9 ms is 100%. Storm minutes carry a slightly heavier late tail (12.5% vs 9.7% of that area
-falls in the shaded window), spread thinly out to 12 ms rather than piled up near 6.5 ms;
-the minute-by-minute test fixed in advance puts the difference at +1.3 percentage points,
-with a 95% range of −1.0 to +3.4. [How the chart is built](#the-response-curve-in-rain-and-dry-minutes-descriptive-post-hoc).</sub>
+<sub>Real exchange data, not a simulation. The two lines lie almost on top of each other, and no bump appears in the fiber zone. [How the chart is built](#the-response-curve-in-rain-and-dry-minutes-descriptive-post-hoc)</sub>
 
-Trading firms beam price signals between Chicago and New Jersey over chains of microwave
-towers, because signals travel faster through air than through glass fiber: about 4 milliseconds
-(thousandths of a second) against about 6.5 by fiber cable. Heavy rain weakens microwave
-signals, and in 2011–12 heavy rain on this route measurably changed how the market traded.
-So when big storms sat on the route in summer 2025, did the fastest connection slow down?
-I found no detectable slowdown: the fastest reactions kept arriving just under 4 ms, rain
-or shine. The likely reason is that many competing tower networks cross the route (at
-least nine in a 2020 count), and a storm covers only a small piece of a 1,181 km path.
+- **The setup.** Trading firms beam price signals between Chicago and New Jersey over chains
+  of microwave towers. It takes about 4 milliseconds (thousandths of a second), against
+  about 6.5 by fiber cable.
+- **The question.** Heavy rain weakens microwave signals, and in 2011–12 heavy rain on this
+  route measurably changed how the market traded. So when big storms sat on the route in
+  summer 2025, did the fastest connection slow down?
+- **The answer.** No detectable slowdown. The fastest reactions kept arriving just under
+  4 ms, rain or shine. The likely reason: at least nine competing tower networks crossed the
+  route in a 2020 count, and a storm covers only a small piece of the 1,181 km path.
 
 **In numbers**
 
-- **4 vs 6.5 ms:** microwave vs fiber, Chicago to New Jersey.
 - **445 storm minutes on 3 storm days,** chosen by a radar rule, each compared with the same
   minutes on a matched dry day.
 - **Rules fixed before any data was bought:** pass/fail thresholds were frozen in git
