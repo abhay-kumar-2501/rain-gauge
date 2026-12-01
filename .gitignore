@@ -1,5 +1,5 @@
 # --- Project data (never committed; see docs/prd/03-build-spec.md) ---
-data/
+/data/
 
 # --- Secrets ---
 .env
