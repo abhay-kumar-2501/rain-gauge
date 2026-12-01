@@ -44,7 +44,8 @@ The time, in ms, by which 50% of the 0-15 ms response has arrived.
 On a clear (dry) day, the ES→SPY response histogram must show a sharp mode between
 **3.9 and 4.6 ms**. The report states the mode location and its full width at half
 maximum. If the mode is absent or outside that window, the project stops: the
-measurement itself does not work.
+measurement itself does not work, subject only to the clock-offset review in item (g)
+below.
 
 ## Storm-day selection (fixed rule)
 
@@ -98,6 +99,70 @@ The verdict is computed by code from these thresholds, never typed by hand (FR-1
 A result between weak go and no-go is treated as the weaker verdict unless Abhay signs
 off otherwise at gate G1.
 
+## Pre-registered secondary and robustness analyses (reported alongside, do not change the verdict)
+
+Everything in this section is fixed now, computed by code and published whatever it
+shows. **None of it changes the primary outcome, its definitions, the top-3 storm-day
+sample or the verdict thresholds above;** the verdict is computed only as specified in
+the sections above.
+
+a. **Alternative baseline.** `slow_share` and `t50` recomputed with the baseline taken
+   from **−3.4 to −0.6 ms** instead of −5 to 0 ms, because the primary window contains the
+   reverse SPY→ES mode near −4 ms (which moves in rain). Reported beside the primary
+   numbers as `slow_share_altbase`.
+b. **Within-day difference-in-differences.** (storm-day rain minutes − same-day non-rain
+   minutes) − (the same minutes of day on the matched dry day), for `slow_share` and
+   `t50`. Significance by the same circular-shift permutation, applied to the differenced
+   series.
+c. **Extended sample.** K = **6** storm/dry pairs, the top 6 by the same radar rule and
+   the same dry-day matching, reduced to the largest K ≥ **3** that fits the budget. The
+   pooled effect over K pairs is reported; the verdict still comes from the top 3 only.
+d. **Fine timing and composition.** The leading-edge shift of the fast mode (`t05` and
+   `peak_loc`) on **5 µs** bins, rain minus matched dry; `fast_count` per trigger compared
+   with the ES→NQ control; and the kill-test statistic on a large-trigger-only subset.
+e. **Clock offset.** Each day, the offset estimate δ = midpoint of the forward (+L) and
+   reverse (−L) modes is logged. It is not used to correct any timestamp.
+f. **Geometry sensitivity.** Rain labels on a **±25 km** corridor buffer (`L25_wide`,
+   `L50_wide`) beside the ±10 km primary; the kill-test statistic is re-run with the
+   wider label.
+g. **Gate 0 review.** A Gate 0 miss whose mode lies within **200 µs** of the 3.9-4.6 ms
+   band, with a clock offset δ that accounts for it, is flagged for Abhay's review
+   instead of stopping the project automatically.
+
+## Implementation decisions
+
+These fill open questions in the PRD; they do not change it.
+
+- **Front month:** Databento continuous symbols ranked by prior-day volume, `ES.v.0` and
+  `NQ.v.0` with `stype_in="continuous"`; exactly one `instrument_id` per day is asserted.
+  SPY is requested by raw symbol.
+- **Schema:** MBP-1 only. It already carries trades, so no separate trades-schema
+  purchase.
+- **Request window:** session hours only, with explicit UTC bounds 13:25-20:05 in summer
+  (14:25-21:05 in winter), derived with `zoneinfo` from the ET session, never a fixed
+  offset.
+- **Ordering:** Databento files are ordered by `ts_recv`; events are sorted by `ts_event`
+  before the trigger-response merge.
+- **Geometry:** the great circle Aurora→Carteret is computed with `pyproj.Geod`, not by
+  interpolating latitude and longitude.
+- **MRMS:** file times are UTC; longitudes are 0-360; negative values mean missing and are
+  masked before any maximum.
+- **Cost guard:** every request is priced with `metadata.get_cost` first, **and** a
+  cumulative on-disk spend ledger (`manifests/spend_ledger.csv`) is hard-capped at
+  `budget_usd_ceiling` (**$25**). Spend is recorded before the response is parsed, and a
+  cached date is never requested again.
+- **Purchase order:** one dry day of ES and SPY first; Gate 0 runs on it before any storm
+  day is bought.
+- **Storm-rule fallback:** if `L50` > 10 km for 30 minutes yields fewer than 3 days in the
+  chosen summer, the rule is re-run with `L25` > 10 km; if that still yields fewer than 3,
+  the next summer is scanned with the same sequence.
+
+## Known limitations
+
+- Databento's XNAS.ITCH history starts on 2018-05-01 (from research; [VERIFY] with the
+  free `metadata.get_dataset_range`). A 2011-2012 run therefore cannot use Databento for
+  the New Jersey leg and needs another source.
+
 ## Machine-readable thresholds
 
 <!-- precommit:yaml (parsed by tests/test_precommit.py; keep in sync with config/project.yaml) -->
@@ -112,15 +177,25 @@ features:
 histogram: {lag_min_ms: -5, lag_max_ms: 15, bin_us: 50, baseline_ms: [-5, 0]}
 gate0:
   mode_window_ms: [3.9, 4.6]
+  review_margin_us: 200
 storm_selection:
   l50_km_threshold: 10
   min_storm_minutes: 30
+  fallback_l25_km_threshold: 10
 matching: {dry_days: 5, within_weeks: 3, vol_terciles: true}
 killtest:
   permutations: 5000
   go: {slow_share_pp: 10, t50_ms: 0.3, min_days_same_sign: 2, p: 0.01, control_ratio_max: 0.25}
   nogo: {slow_share_pp: 3, t50_ms: 0.1}
 seeds: {bootstrap: 0, permutation: 0}
+# Secondary analyses: reported alongside, never change the verdict.
+secondary:
+  alt_baseline_ms: [-3.4, -0.6]
+  K_extended: 6
+  K_min: 3
+  leading_edge_bin_us: 5
+  sensitivity_buffer_km: 25
+budget_usd_ceiling: 25
 ```
 
 This file and these thresholds are committed before any storm-day data pull.

@@ -46,6 +46,7 @@ def test_selection_and_matching_match_config(block: dict[str, Any], cfg: Project
     assert block["storm_selection"] == {
         "l50_km_threshold": cfg.weather.l50_km_threshold,
         "min_storm_minutes": cfg.weather.min_storm_minutes,
+        "fallback_l25_km_threshold": cfg.weather.l25_km_threshold,
     }
     assert block["matching"] == cfg.matching.model_dump()
 
@@ -57,14 +58,37 @@ def test_seeds_match_config(block: dict[str, Any], cfg: ProjectConfig) -> None:
     }
 
 
-def test_gate0_window_inside_fast_window(block: dict[str, Any], cfg: ProjectConfig) -> None:
-    lo, hi = block["gate0"]["mode_window_ms"]
-    fast_lo, fast_hi = cfg.features.fast_window_ms
-    assert fast_lo <= lo < hi <= fast_hi
+def test_gate0_matches_config(block: dict[str, Any], cfg: ProjectConfig) -> None:
+    assert block["gate0"] == cfg.gate0.model_dump(mode="json")
+
+
+def test_secondary_matches_config(block: dict[str, Any], cfg: ProjectConfig) -> None:
+    assert block["secondary"] == {
+        **cfg.secondary.model_dump(mode="json"),
+        "sensitivity_buffer_km": cfg.corridor.sensitivity_buffer_km,
+    }
+    assert block["budget_usd_ceiling"] == cfg.budget_usd_ceiling
+
+
+def test_block_covers_every_preregistered_key(block: dict[str, Any]) -> None:
+    assert set(block) == {
+        "primary_outcome",
+        "secondary_outcome",
+        "features",
+        "histogram",
+        "gate0",
+        "storm_selection",
+        "matching",
+        "killtest",
+        "seeds",
+        "secondary",
+        "budget_usd_ceiling",
+    }
 
 
 def _fmt(x: float) -> str:
-    return f"{x:g}"
+    """Format a number as the prose does (typographic minus sign)."""
+    return f"{x:g}".replace("-", "\N{MINUS SIGN}")
 
 
 def test_human_table_states_config_values(cfg: ProjectConfig) -> None:
@@ -79,5 +103,13 @@ def test_human_table_states_config_values(cfg: ProjectConfig) -> None:
         f"under {_fmt(nogo.t50_ms)} ms",
         f"under {_fmt(nogo.slow_share_pp)} points",
         f"**{cfg.killtest.permutations:,}** rotations",
+        f"**{_fmt(cfg.gate0.mode_window_ms[0])} and {_fmt(cfg.gate0.mode_window_ms[1])} ms**",
+        f"within **{cfg.gate0.review_margin_us} µs**",
+        f"K = **{cfg.secondary.K_extended}**",
+        f"K ≥ **{cfg.secondary.K_min}**",
+        f"**{cfg.secondary.leading_edge_bin_us} µs** bins",
+        f"**±{_fmt(cfg.corridor.sensitivity_buffer_km)} km** corridor buffer",
+        f"(**${_fmt(cfg.budget_usd_ceiling or 0)}**)",
+        "**{} to {} ms**".format(*map(_fmt, cfg.secondary.alt_baseline_ms)),
     ):
         assert phrase in text, phrase
