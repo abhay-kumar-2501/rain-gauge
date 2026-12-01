@@ -60,7 +60,7 @@ gate0: ## Gate 0 report on the clear day
 	$(PY) pipeline.analysis.gate0 $(DATES)
 
 killtest: pipeline gate0 ## P1-P7, Gate 0, then the kill test (writes verdict and outcome)
-	$(PY) pipeline.analysis.killtest --all
+	$(PY) pipeline.analysis.killtest --all --write-outcome
 
 analysis: ## P8: matched controls, placebos, dose-response, model
 	$(PY) pipeline.analysis.matched --all

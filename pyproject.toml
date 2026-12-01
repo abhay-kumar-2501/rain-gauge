@@ -8,6 +8,7 @@ dependencies = [
     "boto3>=1.44.16",
     "databento>=0.91.0",
     "jsonschema>=4.26.0",
+    "matplotlib>=3.11.2",
     "numba>=0.68.1",
     "numpy>=2.4.6",
     "polars>=2.2.0",
@@ -86,7 +87,8 @@ warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers", "--strict-config"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "-m", "not slow"]
+markers = ["slow: long-running statistical checks; run with `uv run pytest -m slow`"]
 xfail_strict = true
 filterwarnings = ["error"]
 
