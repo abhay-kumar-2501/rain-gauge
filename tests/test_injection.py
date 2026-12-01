@@ -5,11 +5,17 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from pipeline.analysis.data import DayFrame, DayPair
+from pipeline.analysis.effects import MAIN_PAIR, analyse_subset
 from pipeline.analysis.injection import (
+    OUTCOMES,
     DayCounts,
+    Sample,
+    evaluate,
     first_crossing,
     inject,
     injected_features,
+    kill_test_shifts,
     shift_bins,
 )
 from pipeline.config import ProjectConfig, load_config
@@ -149,3 +155,37 @@ def test_first_crossing() -> None:
     assert first_crossing(x, [float("nan"), 0.5, 0.85, 1.0], 0.8) == pytest.approx(
         0.1 + 0.1 * 0.3 / 0.35
     )
+
+
+def test_actual_labels_f0_reproduces_kill_test(cfg: ProjectConfig) -> None:
+    """With the kill-test permutation draws, the f = 0 actual-labels row equals the kill test."""
+    rng = np.random.default_rng(5)
+    n = 90
+
+    def frame(day_offset: int, shift: float) -> DayFrame:
+        vals = {
+            (MAIN_PAIR, "slow_share"): rng.normal(0.2 + shift, 0.05, n),
+            (MAIN_PAIR, "slow_share_altbase"): rng.normal(0.1 + shift, 0.05, n),
+            (MAIN_PAIR, "t50"): rng.normal(4.0 + shift, 0.1, n),
+        }
+        return DayFrame(
+            day=cfg.dates.killtest_storm[0].replace(day=1 + day_offset),
+            n=n,
+            values=vals,
+            labels={},
+        )
+
+    pairs = [DayPair(storm=frame(i, 0.01), dry=frame(i + 10, 0.0)) for i in range(3)]
+    rain = []
+    for _ in range(3):
+        lab = np.zeros(n, dtype=bool)
+        lab[rng.integers(0, n - 20) :][:20] = True
+        rain.append(lab)
+    sample = Sample(name="K3", pairs=pairs, counts=[], rain=rain)
+    shifts = kill_test_shifts(cfg, sample)
+    storm_values = [{o.column: p.storm.value(MAIN_PAIR, o.column) for o in OUTCOMES} for p in pairs]
+    got = evaluate(cfg, sample, storm_values, rain, shifts)
+    kt = analyse_subset(cfg, "kt", "", pairs, rain, OUTCOMES, key="rain")
+    for o in OUTCOMES:
+        assert got[o.name]["effect"] == pytest.approx(kt.main[o.name].effect)
+        assert got[o.name]["p"] == kt.main[o.name].permutation.p_value

@@ -3,7 +3,13 @@
 **This is a post-hoc sensitivity analysis, not a hypothesis test.** It was written after
 the kill test returned ``null`` (inconclusive) and changes nothing pre-registered: not the
 verdict, not the thresholds, not PRECOMMIT.md, not the config. It answers one question:
-*how large a rain-driven fiber fallback could the kill test have missed?*
+*how large a rain-driven delay of fast ES->SPY response mass (a stylised stand-in for a
+fiber fallback) could the kill test have missed?*
+
+Interpretation limit: the histogram measures *market response mass*, not *traffic*. If one
+firm drops to fiber, competitors on surviving microwave paths still respond at ~4 ms, so
+this analysis bounds *delayed responses*, not how much traffic travels over fiber. The
+result is an upper bound on the share of fast ES->SPY response mass delayed by ~2.5 ms.
 
 Injection model (fiber reroute):
 
@@ -16,14 +22,16 @@ Injection model (fiber reroute):
   recomputed exactly as P7 does (:func:`pipeline.features.apply_fallback`, trimming,
   :func:`pipeline.features.features_from_counts`); at ``f = 0`` this reproduces the P7
   files bit for bit (checked at run time and reported).
-* Count noise. A real reroute moves *responses*, each independently, so the moved count
-  in a bin is binomial. ``binomial`` mode (the default, used for power) moves
-  ``sign(c) * Binomial(|c|, f)`` of each fast-window bin's signed count ``c``; this adds
-  the sampling noise a real reroute would carry (per-minute fast counts are only ~200, so
-  that noise is not negligible). ``expected`` mode moves exactly ``f * c`` and gives the
+* Count noise. ``binomial`` mode (the default, used for power) moves
+  ``sign(c) * Binomial(|c|, f)`` of each fast-window bin's signed count ``c``. It treats the
+  net signed count as the number of responses and assumes independent per-response
+  reroutes. Real reroutes are firm-level and intensity-dependent (overdispersed), so the
+  power curves are likely optimistic. Median fast-window counts in rain minutes are about
+  70-230 per minute (the exact range is computed from the data and reported), so the
+  sampling noise is not negligible. ``expected`` mode moves exactly ``f * c`` and gives the
   expected effect of a given ``f``; it is used for the data-excluded bound. Both use the
   raw signed counts: the background level in the fast window is ~0.02 counts per bin on
-  the clean (alternative) baseline, i.e. under 1 count of ~200 per minute.
+  the clean (alternative) baseline, i.e. well under 1 count per minute.
 
 Power: the pre-registered estimator (:mod:`pipeline.analysis.effects` primitives: pooled
 minute-weighted rain-minus-matched-dry effect, circular-shift permutation p with
@@ -31,7 +39,8 @@ minute-weighted rain-minus-matched-dry effect, circular-shift permutation p with
 ``slow_share_altbase`` and ``t50`` on ES->SPY, on the kill-test sample (K = 3) and on the
 extended sample (K = 6). Replicates use *placebo labels*: each storm day's real rain-label
 vector rotated by an independent uniform circular shift, so label run lengths and counts
-are the real ones but the labels carry no real rain. The same rotations are used for
+are the real ones. Rotated labels are placebo labels that can partly overlap real rain
+minutes. The same rotations are used for
 every ``f`` (common random numbers). Detection criteria per replicate:
 
 * ``p05``: two-sided permutation p < :data:`ALPHA` and a positive effect.
@@ -47,10 +56,23 @@ Bounds:
 
 * **Data-excluded f:** the smallest ``f`` whose expected effect (``expected`` mode, actual
   labels; effect after injection minus effect without) exceeds the upper end of the
-  observed 95% block-bootstrap interval, i.e. a reroute that large is outside the interval
-  the data allow. Linear interpolation on :data:`FINE_F`.
+  observed 95% block-bootstrap interval. It is a one-sided ~97.5% bound (upper end of the
+  95% interval), from a block bootstrap over 3 (or 6) day pairs, with no multiplicity
+  correction, under this injection model. Linear interpolation on :data:`FINE_F`.
+  The pooled effect includes a storm-day-minus-dry-day offset (~+1.44 pp on the alt
+  baseline at K = 3, the placebo mean at f = 0); the bootstrap bound counts it as possible
+  rain effect, so it is conservative. ``data_excluded_f_permutation`` instead inverts the
+  permutation null (smallest f whose expected increment exceeds the observed effect minus
+  the 2.5% quantile of the rotation null; one-sided ~97.5%, same caveats), which is
+  tighter.
+* The pre-registered test uses the uncentered ``|T|``, so ``p < 0.05`` behaves like a
+  one-sided 5% test, which is why f = 0 false-positive rates sit near 0.05.
 * **80%-power f:** the smallest ``f`` at which the detection rate reaches :data:`POWER`,
   linearly interpolated on the ``f`` grid; ``None`` if never reached.
+
+Limitations: the injection does not move the reverse SPY->ES peak (this affects the primary
+baseline and t50, not the alt baseline); ``f`` is averaged over all L50 > 10 km minutes, so
+a severe-fade-only effect could be larger per affected minute.
 
 Outputs: ``results/injection_report.json``, ``results/injection_report.md`` and
 ``results/figures/injection_power.png``.
@@ -71,7 +93,7 @@ import numpy as np
 import polars as pl
 
 from pipeline.analysis.data import SLOW_SHARE, T50, DayPair, OutcomeSpec, load_day
-from pipeline.analysis.effects import CONTROL_PAIR, MAIN_PAIR, analyse_subset
+from pipeline.analysis.effects import CONTROL_PAIR, MAIN_PAIR, analyse_subset, resampling_for
 from pipeline.analysis.report_io import jsonable, provenance, write_json
 from pipeline.analysis.secondary import SLOW_SHARE_ALTBASE
 from pipeline.analysis.stats import (
@@ -83,6 +105,7 @@ from pipeline.analysis.stats import (
     permutation_test,
     pooled,
     rng_for,
+    rotated_effects,
 )
 from pipeline.cli import StageContext, run_stage
 from pipeline.config import ProjectConfig
@@ -481,13 +504,23 @@ def load_sample(
     return Sample(name=name, pairs=pairs, counts=counts, rain=rain)
 
 
+def _draw_key(sample: Sample) -> str:
+    """Kill-test draw key: "rain" for K = 3, "extended" for K = 6."""
+    return "rain" if sample.k == 3 else "extended"
+
+
+def kill_test_shifts(cfg: ProjectConfig, sample: Sample) -> list[IntArray]:
+    """The kill test's own rotation draws for ``sample`` (key ``perm:rain`` / ``perm:extended``)."""
+    return resampling_for(cfg, _draw_key(sample), [p.storm.n for p in sample.pairs]).shifts
+
+
 def observed(cfg: ProjectConfig, sample: Sample) -> dict[str, dict[str, float]]:
     """Observed effects and 95% intervals with the pre-registered estimator.
 
     Draw keys match :mod:`pipeline.analysis.killtest` / ``secondary`` ("rain" for K = 3,
     "extended" for K = 6), so K = 3 reproduces the kill-test report.
     """
-    key = "rain" if sample.k == 3 else "extended"
+    key = _draw_key(sample)
     sub = analyse_subset(
         cfg, f"injection_obs_{sample.name}", "", sample.pairs, sample.rain, OUTCOMES, key=key
     )
@@ -501,6 +534,44 @@ def observed(cfg: ProjectConfig, sample: Sample) -> dict[str, dict[str, float]]:
         }
         for name, e in sub.main.items()
     }
+
+
+def fast_count_medians(w: Windows, sample: Sample) -> list[float]:
+    """Per storm day: median fast-window signed count per rain minute (raw P6 counts)."""
+    out = []
+    for dc, lab in zip(sample.counts, sample.rain, strict=True):
+        rows = dc.keep_idx[lab]
+        fast = dc.counts[rows][:, w.fast].sum(axis=1)
+        out.append(float(np.median(fast)) if rows.size else math.nan)
+    return out
+
+
+def permutation_excluded(
+    cfg: ProjectConfig,
+    w: Windows,
+    sample: Sample,
+    shift: int,
+    curve: dict[str, list[float]],
+    shifts: Sequence[IntArray],
+) -> dict[str, float | None]:
+    """Data-excluded f from inverting the permutation null (one-sided ~97.5%).
+
+    Under injected increment ``d`` the observed effect is ``null + d``; ``d`` is rejected when
+    ``effect - d`` falls below the 2.5% quantile of the rotation null (which carries the
+    storm-minus-dry offset), i.e. for ``d > effect - q_0.025``.
+    """
+    vals = values_for(cfg, w, sample, sample.rain, 0.0, shift, EXPECTED, "x")
+    out: dict[str, float | None] = {}
+    for o in OUTCOMES:
+        days = [
+            DaySeries((sv[o.column] - p.dry.value(MAIN_PAIR, o.column)) * o.scale, lab)
+            for sv, p, lab in zip(vals, sample.pairs, sample.rain, strict=True)
+        ]
+        effect, _ = pooled(days)
+        null = rotated_effects(days, shifts)
+        q = float(np.quantile(null[np.isfinite(null)], 0.025))
+        out[o.name] = first_crossing(FINE_F.tolist(), curve[o.name], effect - q)
+    return out
 
 
 def analyse_sample(
@@ -522,10 +593,14 @@ def analyse_sample(
         rng_for(cfg.seeds.permutation, f"injection:perm:{sample.name}"),
     )
     obs = observed(cfg, sample)
+    # actual-labels table: exactly the kill-test permutation draws (same key path)
+    actual_shifts = kill_test_shifts(cfg, sample)
     curve = expected_curve(cfg, w, sample, shift, FINE_F)
     excluded = {
         o.name: first_crossing(FINE_F.tolist(), curve[o.name], obs[o.name]["hi"]) for o in OUTCOMES
     }
+    excluded_perm = permutation_excluded(cfg, w, sample, shift, curve, actual_shifts)
+    fast_med = fast_count_medians(w, sample)
     # f needed for the expected effect to reach the Go magnitude
     go_mag = {
         o.name: first_crossing(FINE_F.tolist(), curve[o.name], _go_threshold(cfg, o))
@@ -555,8 +630,10 @@ def analyse_sample(
         "expected_effect_curve": {"f": FINE_F.tolist(), **curve},
         "expected_effect_at": per_unit,
         "data_excluded_f": excluded,
+        "data_excluded_f_permutation": excluded_perm,
+        "median_fast_count_per_rain_minute": fast_med,
         "f_for_go_magnitude": go_mag,
-        "actual_labels": actual_label_curve(cfg, w, sample, shift, f_grid, shifts),
+        "actual_labels": actual_label_curve(cfg, w, sample, shift, f_grid, actual_shifts),
         "power": power,
     }
 
@@ -631,12 +708,57 @@ _LABEL = {
 _UNIT = {"slow_share": "pp", "slow_share_altbase": "pp", "t50": "ms"}
 
 
+_BOUND_QUAL = (
+    "one-sided ~97.5% (upper end of the 95% block-bootstrap interval), block bootstrap over "
+    "{k} day pairs, no multiplicity correction, under this injection model"
+)
+
+
+def _pct(x: float | None, cap: float = 1.0) -> str:
+    return _fmt_f(x, cap)
+
+
+def headline(doc: dict[str, Any]) -> str:
+    """Top-of-report headline sentence(s) with the final numbers."""
+    fmax = max(doc["settings"]["f_grid"])
+    parts = []
+    for r in doc["samples"].values():
+        pw = r["power"][BINOMIAL] if BINOMIAL in r["power"] else next(iter(r["power"].values()))
+        x = r["data_excluded_f"]["slow_share_altbase"]
+        y = r["data_excluded_f"]["slow_share"]
+        z = pw["outcomes"]["slow_share_altbase"]["power80_f"]["p05"]
+        parts.append((r["K"], _pct(x), _pct(y), _fmt_f(z, fmax)))
+    k0, x0, y0, z0 = parts[0]
+    text = (
+        "Post hoc, under a stylised model where rain delays a uniform fraction of fast ES->SPY "
+        f"response mass by 2.5 ms, the clean-baseline data rule out delays above about {x0} of "
+        f"that mass (one-sided 97.5%; {y0} on the noisier pre-registered primary baseline), "
+        f"and the {k0}-day test had 80% power from about {z0}. "
+        "This limits delayed market responses, not how much traffic travels over fiber."
+    )
+    for k, x, y, z in parts[1:]:
+        text += (
+            f" With {k} day pairs: about {x} (clean baseline), {y} (primary), "
+            f"80% power from about {z}."
+        )
+    return text
+
+
 def render_markdown(doc: dict[str, Any]) -> str:
     """Human-readable report from the JSON document."""
     s = doc["settings"]
     fmax = max(s["f_grid"])
+    fast_all = [
+        v
+        for r in doc["samples"].values()
+        for v in r["median_fast_count_per_rain_minute"]
+        if v is not None and math.isfinite(v)
+    ]
+    fast_lo, fast_hi = min(fast_all), max(fast_all)
     lines = [
         "# Signal-injection sensitivity analysis",
+        "",
+        f"> **{headline(doc)}**",
         "",
         "> **Post-hoc sensitivity analysis, not a hypothesis test.** Written after the kill "
         "test returned `null` (inconclusive). It changes nothing pre-registered: the verdict, "
@@ -647,9 +769,13 @@ def render_markdown(doc: dict[str, Any]) -> str:
         "",
         "## Question",
         "",
-        "If rain had moved a fraction *f* of fast (microwave) ES->SPY response mass onto a "
-        f"fiber route ({s['shift_ms']} ms slower), how large would *f* have to be for the "
-        "kill test to see it, and which *f* do the data already exclude?",
+        "If rain had delayed a fraction *f* of fast (microwave) ES->SPY response mass by "
+        f"{s['shift_ms']} ms (the extra delay of a fiber route), how large would *f* have to "
+        "be for the kill test to see it, and which *f* do the data already exclude? The "
+        "result is an upper bound on the share of fast ES->SPY response mass delayed by "
+        f"~{s['shift_ms']} ms. The histogram measures market response mass, not traffic: if "
+        "one firm drops to fiber, competitors on surviving microwave paths still respond at "
+        "~4 ms, so this bounds delayed responses, not how much traffic travels over fiber.",
         "",
         "## Method",
         "",
@@ -659,10 +785,13 @@ def render_markdown(doc: dict[str, Any]) -> str:
         "Mass is conserved; baseline windows are untouched. Features are recomputed with the "
         "P7 functions (`apply_fallback`, `features_from_counts`); at f = 0 this reproduces the "
         "P7 files exactly (identity check below).",
-        "- **Count noise.** Power uses *binomial* injection: each response is rerouted "
-        "independently, so a bin with signed count c moves sign(c) x Binomial(|c|, f). Fast "
-        "counts are only ~200 per minute, so this sampling noise is real and including it is "
-        "the conservative choice. The *expected* mode (moves exactly f x c) gives the expected "
+        "- **Count noise.** Power uses *binomial* injection: a bin with signed count c moves "
+        "sign(c) x Binomial(|c|, f). This treats the net signed count as the number of "
+        "responses and assumes independent per-response reroutes; real reroutes are "
+        "firm-level and intensity-dependent (overdispersed), so the power curves are likely "
+        "optimistic. Median fast-window counts in rain minutes are about "
+        f"{fast_lo:.0f}-{fast_hi:.0f} per minute (per storm day, all samples), so the "
+        "sampling noise is real. The *expected* mode (moves exactly f x c) gives the expected "
         "effect of f and is used for the data-excluded bound; its power is shown for comparison.",
         f"- **Test.** The pre-registered estimator: pooled minute-weighted rain-minus-matched-dry "
         f"effect, circular-shift permutation p with the full {s['permutations']} rotations "
@@ -672,7 +801,10 @@ def render_markdown(doc: dict[str, Any]) -> str:
         f"- **Replicates.** {s['replicates']} placebo-label replicates per f: "
         f"{s['placebo_labels']}.",
         "- **Data-excluded f.** Smallest f whose expected effect (actual labels) exceeds the "
-        "upper end of the observed 95% block-bootstrap interval. **80%-power f**: smallest f "
+        "upper end of the observed 95% block-bootstrap interval: a one-sided ~97.5% bound, "
+        "block bootstrap over 3 (K = 3) or 6 (K = 6) day pairs, no multiplicity correction, "
+        "under this injection model. A second bound inverts the permutation null instead "
+        "(same one-sided ~97.5% level, same caveats). **80%-power f**: smallest f "
         "with detection rate >= 80% (linear interpolation on the f grid).",
         "",
     ]
@@ -687,9 +819,10 @@ def render_markdown(doc: dict[str, Any]) -> str:
             "### Bounds",
             "",
             "| Outcome | Observed effect [95% CI] | Effect per 10% f | Data-excluded f | "
-            "f for Go magnitude | 80% power, p<0.05 | 80% power, Go w/o control | "
+            "Data-excluded f (permutation-inverted) | f for Go magnitude | 80% power, p<0.05 | "
+            "80% power, Go w/o control | "
             "80% power, full Go |",
-            "|---|---|---|---|---|---|---|---|",
+            "|---|---|---|---|---|---|---|---|---|",
         ]
         for o in OUTCOMES:
             ob = r["observed"][o.name]
@@ -699,12 +832,33 @@ def render_markdown(doc: dict[str, Any]) -> str:
                 f"{_UNIT[o.name]} (p = {_fmt(ob['p'], 4)}) "
                 f"| {_fmt(r['expected_effect_at'][o.name]['0.1'])} {_UNIT[o.name]} "
                 f"| {_fmt_f(r['data_excluded_f'][o.name], 1.0)} "
+                f"| {_fmt_f(r['data_excluded_f_permutation'][o.name], 1.0)} "
                 f"| {_fmt_f(r['f_for_go_magnitude'][o.name], 1.0)} "
                 f"| {_fmt_f(p80['p05'], fmax)} | {_fmt_f(p80['go_no_control'], fmax)} "
                 f"| {_fmt_f(p80['go'], fmax)} |"
             )
         fp = pw["false_positive_rate_f0"] or {}
+        off = {o.name: pw["outcomes"][o.name]["mean_effect"][pw["f"].index(0.0)] for o in OUTCOMES}
+        qual = _BOUND_QUAL.format(k=r["K"])
         lines += [
+            "",
+            f"Every data-excluded f above is {qual}. Median fast-window count per rain minute, "
+            "per storm day: "
+            + ", ".join(f"{v:.0f}" for v in r["median_fast_count_per_rain_minute"])
+            + ".",
+            "",
+            "Offset note: the pooled effect includes a storm-day-minus-dry-day offset (placebo "
+            "mean effect at f = 0: "
+            + "; ".join(f"{o.name} {off[o.name]:+.2f} {_UNIT[o.name]}" for o in OUTCOMES)
+            + "). The bootstrap bound counts that offset as possible rain effect, so it is "
+            "conservative; inverting the permutation null instead gives "
+            + "; ".join(
+                f"{o.name} {_fmt_f(r['data_excluded_f_permutation'][o.name], 1.0)}"
+                for o in OUTCOMES
+            )
+            + f" (K = {r['K']}). The pre-registered test uses the uncentered |T|, so p < 0.05 "
+            "behaves like a one-sided 5% test, which is why f = 0 false-positive rates sit "
+            "near 0.05.",
             "",
             f"False-positive rate at f = 0 ({pw['replicates']} replicates, binomial "
             f"95% half-width ~ {1.96 * math.sqrt(0.05 * 0.95 / pw['replicates']):.3f}): "
@@ -740,6 +894,9 @@ def render_markdown(doc: dict[str, Any]) -> str:
             "",
             "### Actual rain labels (one realisation, binomial injection)",
             "",
+            "Permutation draws are exactly the kill-test draws, so the f = 0 row reproduces the "
+            "kill-test effect and p.",
+            "",
             "| f | " + " | ".join(f"{o.name} effect | p" for o in OUTCOMES) + " |",
             "|---|" + "---|---|" * len(OUTCOMES),
         ]
@@ -764,7 +921,7 @@ def render_markdown(doc: dict[str, Any]) -> str:
         "## Caveats",
         "",
         "- Post hoc and exploratory. The injection model (a uniform fraction of the whole fast "
-        "mode moved by exactly +2.5 ms) is one stylised fallback; partial reroutes onto slower "
+        "mode moved by exactly +2.5 ms) is one stylised delay; partial reroutes onto slower "
         "wireless routes (microseconds, not milliseconds) are invisible to this design.",
         "- Placebo labels are rotations of the real labels, so injected minutes are typical "
         "storm-day minutes; the real rain minutes were quieter (fewer triggers) than average, "
@@ -783,7 +940,20 @@ def render_markdown(doc: dict[str, Any]) -> str:
         "minute the pooled effect and its rotation null are dominated by it, which is why the "
         "primary power curve plateaus near 0.3 between f = 7.5% and 10% before rising.",
         "- The data-excluded f assumes the observed interval shifts with the injected effect "
-        "(a location-shift inversion of the bootstrap interval).",
+        "(a location-shift inversion of the bootstrap interval) and is one-sided ~97.5% (upper "
+        "end of the 95% interval), from a block bootstrap over 3 (or 6) day pairs, with no "
+        "multiplicity correction, under this injection model.",
+        "- The histogram measures *market response mass*, not *traffic*. If one firm drops to "
+        "fiber, competitors on surviving microwave paths still respond at ~4 ms, so this "
+        "bounds delayed responses, not how much traffic travels over fiber.",
+        "- The injection does not move the reverse SPY->ES peak; this affects the primary "
+        "baseline and t50, not the alt baseline.",
+        "- f is averaged over all L50 > 10 km minutes, so a severe-fade-only effect could be "
+        "larger per affected minute.",
+        "- Binomial thinning treats the net signed count as the number of responses and assumes "
+        "independent per-response reroutes; real reroutes are firm-level and intensity-dependent "
+        "(overdispersed), so the power curves are likely optimistic.",
+        "- Rotated labels are placebo labels that can partly overlap real rain minutes.",
         "",
     ]
     return "\n".join(lines)
@@ -890,8 +1060,9 @@ def plot_power(doc: dict[str, Any], out: Path) -> None:
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, fontsize=8.5)
     fig.suptitle(
-        "Signal injection (post hoc): power to detect a rain-driven fiber reroute\n"
-        "dotted verticals: smallest f whose expected effect exceeds the observed 95% CI",
+        "Signal injection (post hoc): power to detect rain-delayed fast response mass\n"
+        "dotted verticals: smallest f whose expected effect exceeds the upper end of the "
+        "observed 95% CI (one-sided ~97.5%)",
         fontsize=11.5,
         color=ink,
     )
