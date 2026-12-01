@@ -1,0 +1,126 @@
+# Pre-registration: primary outcome and kill-test thresholds
+
+This file fixes the primary outcome, the kill-test statistic and the verdict thresholds
+**before any storm-day market data is pulled** (FR-14). It is committed and tagged in git;
+the tag's date must precede every storm-day entry in the data-pull logs under
+`manifests/`. Any later change to the values below is a deviation and must be reported as
+one on the site.
+
+The machine-readable block at the end is the authoritative copy. A test
+(`tests/test_precommit.py`) fails if it ever disagrees with `config/project.yaml`, where
+the pipeline reads these values.
+
+Sources: `docs/prd/01-overview.md` (verdict table) and `docs/prd/03-build-spec.md`
+(measurement, weather labelling and storm-day selection specs).
+
+## Primary outcome: `slow_share`
+
+For each trading minute and pair, `slow_share` is the fraction of the Chicago-triggered
+response that arrives in the fiber window:
+
+> response mass in **5.5-9.0 ms** ÷ response mass in **3.8-9.0 ms**
+
+- Triggers: ES front-month events that change the trade price or the top-of-book mid,
+  signed +1 up, −1 down.
+- Responses: SPY best-bid-or-offer changes and aggressive trades on Nasdaq, signed the
+  same way.
+- Response mass: the signed response histogram (lags −5 to +15 ms, 50 µs bins, each
+  response weighted by trigger sign × response sign) minus its baseline, the mean level
+  over −5 to 0 ms.
+- Fast (microwave) window 3.8-5.5 ms; slow (fiber) window 5.5-9.0 ms.
+- Timestamps are `ts_event` on both sides, never `ts_recv`.
+- Session: regular hours, first and last 5 minutes dropped; minutes in the exclusion
+  calendar (±2 minutes around 8:30, 10:00 and 14:00 ET releases, FOMC days, halts,
+  exchange incidents) are removed.
+- Minutes with fewer than 50 triggers use a trailing 5-minute exponentially weighted
+  window. Per-minute intervals come from a bootstrap over triggers.
+
+## Secondary outcome: `t50`
+
+The time, in ms, by which 50% of the 0-15 ms response has arrived.
+
+## Gate 0
+
+On a clear (dry) day, the ES→SPY response histogram must show a sharp mode between
+**3.9 and 4.6 ms**. The report states the mode location and its full width at half
+maximum. If the mode is absent or outside that window, the project stops: the
+measurement itself does not work.
+
+## Storm-day selection (fixed rule)
+
+1. Scan one summer (2023, 2024 or 2025) of MRMS PrecipRate on the tier-1 corridor
+   (great circle Aurora→Carteret, ±10 km) during regular trading hours.
+2. Keep days with at least **30 minutes** where `L50` > **10 km**.
+3. Rank by minutes above that threshold. The top 3 are the kill-test storm days.
+4. Match each storm day with a dry day: same weekday, same month, similar volatility.
+5. Friday 29 September 2023 may be added as a fourth storm day only if its heavy rain
+   fell in trading hours.
+
+Storm days are never chosen from news reports. The chosen dates are written to
+`config/project.yaml` (`dates.killtest_storm`, `dates.killtest_dry`) by the radar scan.
+
+## Rain minutes
+
+Until tier-2 tower chains exist, a minute is a **rain minute** when `L50` > 10 km on the
+tier-1 corridor (path length with rain above 50 mm/h). Labels come from radar and
+geometry alone, before any market data for that minute is examined. Minutes flagged as
+hail or bright band are reported with and without.
+
+## Matched controls
+
+For each rain minute: the same minute of day on **5** dry days within **±3 weeks**, in the
+same realized-volatility tercile. In the day-1 kill test the dry days available are the
+matched dry days from the selection rule, so a storm day's rain minutes are compared
+with the same minutes of day on its matched dry day.
+
+## Kill-test statistic and significance
+
+- **Effect:** mean over rain minutes minus mean over matched dry minutes, for `slow_share`
+  (in percentage points) and for `t50` (in ms), on ES→SPY. Reported per storm day and
+  pooled over storm days.
+- **Significance:** circular-shift permutation test, **5,000** rotations of the rain labels
+  within each day; p is the share of rotations whose pooled effect is at least as large
+  in absolute value as the observed one (counting the observed labelling).
+- **Control:** the identical test on ES→NQ, the zero-distance pair inside Aurora.
+- Random seeds are fixed in config (`seeds.bootstrap`, `seeds.permutation`).
+
+## Verdict thresholds
+
+The verdict is computed by code from these thresholds, never typed by hand (FR-13).
+
+| Verdict | Threshold (rain minutes minus matched dry minutes) | Consequence |
+|---|---|---|
+| Gate 0 fail | Clear-day histogram shows no sharp mode at 3.9-4.6 ms | Project stops |
+| Go | `slow_share` up ≥ 10 percentage points or `t50` up ≥ 0.3 ms; same sign on ≥ 2 of 3 storm days; pooled p < 0.01; control effect < ¼ (0.25) of main | Strong story (`outcome: strong`); full inversion model |
+| Weak go | Effect only at storm-onset windows or in the highest dose bin | Partial story (`outcome: partial`); detection kept, no minute-level inversion claim |
+| No-go | Change in `t50` under 0.1 ms and `slow_share` change under 3 points, with a bootstrap interval excluding the go thresholds | Null story (`outcome: "null"`) with an upper bound, plus the 2011-2012 demonstration |
+
+A result between weak go and no-go is treated as the weaker verdict unless Abhay signs
+off otherwise at gate G1.
+
+## Machine-readable thresholds
+
+<!-- precommit:yaml (parsed by tests/test_precommit.py; keep in sync with config/project.yaml) -->
+```yaml
+primary_outcome: slow_share
+secondary_outcome: t50
+features:
+  fast_window_ms: [3.8, 5.5]
+  slow_window_ms: [5.5, 9.0]
+  min_triggers_per_min: 50
+  fallback_window_min: 5
+histogram: {lag_min_ms: -5, lag_max_ms: 15, bin_us: 50, baseline_ms: [-5, 0]}
+gate0:
+  mode_window_ms: [3.9, 4.6]
+storm_selection:
+  l50_km_threshold: 10
+  min_storm_minutes: 30
+matching: {dry_days: 5, within_weeks: 3, vol_terciles: true}
+killtest:
+  permutations: 5000
+  go: {slow_share_pp: 10, t50_ms: 0.3, min_days_same_sign: 2, p: 0.01, control_ratio_max: 0.25}
+  nogo: {slow_share_pp: 3, t50_ms: 0.1}
+seeds: {bootstrap: 0, permutation: 0}
+```
+
+This file and these thresholds are committed before any storm-day data pull.
