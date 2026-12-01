@@ -71,12 +71,31 @@ def _check_window(name: str, window: MsWindow) -> None:
 # --- datasets -------------------------------------------------------------------------
 
 
+class SymbolType(StrEnum):
+    """Databento ``stype_in`` values this project uses."""
+
+    RAW_SYMBOL = "raw_symbol"
+    CONTINUOUS = "continuous"
+
+
+_CONTINUOUS_RE = re.compile(r"^[A-Z0-9]+\.[cvn]\.\d+$")
+
+
 class DatasetSpec(_Model):
     """A Databento dataset request. ``schema`` in YAML is exposed as ``record_schema``."""
 
     dataset: str = Field(min_length=1)
     record_schema: str = Field(alias="schema", min_length=1)
+    stype_in: SymbolType
     symbols: tuple[str, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _symbols_match_stype(self) -> Self:
+        if self.stype_in is SymbolType.CONTINUOUS:
+            bad = [s for s in self.symbols if not _CONTINUOUS_RE.match(s)]
+            if bad:
+                raise ValueError(f"continuous symbols must look like ES.v.0, got {bad}")
+        return self
 
 
 class FuturesSpec(DatasetSpec):
@@ -101,10 +120,16 @@ class DatesConfig(_Model):
     """Kill-test dates and held-out months. Filled by rule, never by hand."""
 
     killtest_storm: tuple[date, ...] = ()
+    """Top 3 storm days by the radar rule, in rank order; the verdict uses only these."""
     killtest_dry: tuple[date, ...] = ()
+    """Matched dry day for each entry of ``killtest_storm``, same order."""
+    extended_storm: tuple[date, ...] = ()
+    """Storm days ranked 4..K for the pre-registered extended sample (never the verdict)."""
+    extended_dry: tuple[date, ...] = ()
+    """Matched dry day for each entry of ``extended_storm``, same order."""
     heldout_months: tuple[str, ...] = ()
 
-    @field_validator("killtest_storm", "killtest_dry")
+    @field_validator("killtest_storm", "killtest_dry", "extended_storm", "extended_dry")
     @classmethod
     def _unique_dates(cls, v: tuple[date, ...]) -> tuple[date, ...]:
         if len(set(v)) != len(v):
@@ -123,13 +148,22 @@ class DatesConfig(_Model):
 
     @model_validator(mode="after")
     def _disjoint(self) -> Self:
-        overlap = set(self.killtest_storm) & set(self.killtest_dry)
-        if overlap:
-            raise ValueError(f"dates in both killtest_storm and killtest_dry: {sorted(overlap)}")
+        groups = {
+            "killtest_storm": self.killtest_storm,
+            "killtest_dry": self.killtest_dry,
+            "extended_storm": self.extended_storm,
+            "extended_dry": self.extended_dry,
+        }
+        names = list(groups)
+        for i, first in enumerate(names):
+            for second in names[i + 1 :]:
+                overlap = set(groups[first]) & set(groups[second])
+                if overlap:
+                    raise ValueError(f"dates in both {first} and {second}: {sorted(overlap)}")
+        if len(self.extended_dry) > len(self.extended_storm):
+            raise ValueError("extended_dry has more dates than extended_storm")
         heldout = set(self.heldout_months)
-        leaked = [
-            d for d in (*self.killtest_storm, *self.killtest_dry) if d.strftime("%Y-%m") in heldout
-        ]
+        leaked = [d for g in groups.values() for d in g if d.strftime("%Y-%m") in heldout]
         if leaked:
             raise ValueError(f"kill-test dates fall in held-out months: {sorted(leaked)}")
         return self
@@ -299,6 +333,14 @@ class CorridorConfig(_Model):
     from_: str = Field(alias="from", min_length=1)
     to: str = Field(min_length=1)
     buffer_km: PositiveFloat
+    sensitivity_buffer_km: PositiveFloat
+    """Wider buffer for the pre-registered geometry-sensitivity labels (``*_wide``)."""
+
+    @model_validator(mode="after")
+    def _wider(self) -> Self:
+        if not self.sensitivity_buffer_km > self.buffer_km:
+            raise ValueError("sensitivity_buffer_km must exceed buffer_km")
+        return self
 
 
 class WeatherConfig(_Model):
@@ -307,6 +349,8 @@ class WeatherConfig(_Model):
     bands_ghz: tuple[PositiveFloat, ...] = Field(min_length=1)
     outage_db: PositiveFloat
     l50_km_threshold: PositiveFloat
+    l25_km_threshold: PositiveFloat
+    """``rain_secondary`` threshold and the storm-rule fallback label."""
     min_storm_minutes: PositiveInt
 
     @field_validator("bands_ghz")
@@ -358,6 +402,40 @@ class KilltestConfig(_Model):
         return self
 
 
+class Gate0Config(_Model):
+    """Gate 0: the clear-day ES->SPY mode must fall in ``mode_window_ms``."""
+
+    mode_window_ms: MsWindow
+    review_margin_us: PositiveInt
+    """A miss within this margin of the window, with a matching clock offset, goes to
+    Abhay for review instead of stopping automatically."""
+
+    @model_validator(mode="after")
+    def _window(self) -> Self:
+        _check_window("gate0.mode_window_ms", self.mode_window_ms)
+        return self
+
+
+class SecondaryConfig(_Model):
+    """Pre-registered secondary and robustness analyses. They never change the verdict."""
+
+    alt_baseline_ms: MsWindow
+    """Alternative baseline that avoids the reverse SPY->ES mode near -4 ms."""
+    K_extended: PositiveInt
+    """Target number of storm/dry pairs for the extended sample."""
+    K_min: PositiveInt
+    """Smallest extended sample worth reporting (largest K >= K_min that fits the budget)."""
+    leading_edge_bin_us: PositiveInt
+    """Bin width for the fast-mode leading-edge shift analysis."""
+
+    @model_validator(mode="after")
+    def _ks(self) -> Self:
+        _check_window("secondary.alt_baseline_ms", self.alt_baseline_ms)
+        if self.K_min > self.K_extended:
+            raise ValueError("secondary.K_min must not exceed K_extended")
+        return self
+
+
 class SeedsConfig(_Model):
     """Fixed random seeds."""
 
@@ -382,6 +460,8 @@ class ProjectConfig(_Model):
     weather: WeatherConfig
     matching: MatchingConfig
     killtest: KilltestConfig
+    gate0: Gate0Config
+    secondary: SecondaryConfig
     seeds: SeedsConfig
     outcome: Outcome | None
 
@@ -392,6 +472,18 @@ class ProjectConfig(_Model):
         h.check_aligned("features.slow_window_ms", self.features.slow_window_ms)
         if self.histogram.baseline_ms[1] > self.features.fast_window_ms[0]:
             raise ValueError("histogram.baseline_ms must end before features.fast_window_ms starts")
+        h.check_aligned("secondary.alt_baseline_ms", self.secondary.alt_baseline_ms)
+        if h.bin_us % self.secondary.leading_edge_bin_us:
+            raise ValueError("secondary.leading_edge_bin_us must divide histogram.bin_us")
+        fast_lo, fast_hi = self.features.fast_window_ms
+        g_lo, g_hi = self.gate0.mode_window_ms
+        if not fast_lo <= g_lo < g_hi <= fast_hi:
+            raise ValueError("gate0.mode_window_ms must lie inside features.fast_window_ms")
+        if self.secondary.K_min < self.killtest.go.min_days_same_sign:
+            raise ValueError("secondary.K_min is below killtest.go.min_days_same_sign")
+        n_ranked = len(self.dates.killtest_storm) + len(self.dates.extended_storm)
+        if n_ranked > self.secondary.K_extended:
+            raise ValueError("more storm days configured than secondary.K_extended")
         n_storm = len(self.dates.killtest_storm)
         if n_storm and n_storm < self.killtest.go.min_days_same_sign:
             raise ValueError("fewer kill-test storm days than killtest.go.min_days_same_sign")

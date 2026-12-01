@@ -1,13 +1,20 @@
 # The single source of truth for the pipeline (docs/prd/03-build-spec.md, "Repo layout and config").
 # Read only through pipeline.config.load_config(); never hard-code these values elsewhere.
-# Thresholds under `killtest` are pre-registered in PRECOMMIT.md; tests keep the two in sync.
+# Pre-registered values are mirrored in PRECOMMIT.md; tests/test_precommit.py keeps the two in sync.
+# Keys marked "added" are not in the PRD block: they record implementation decisions and
+# pre-registered secondary analyses (PRECOMMIT.md). None of them changes the verdict rule.
 datasets:
-  futures: {dataset: GLBX.MDP3, schema: mbp-1, symbols: [ES, NQ], roll: front_month}  # exact roll rule: open question
-  equities: {dataset: XNAS.ITCH, schema: mbp-1, symbols: [SPY]}                         # plus trades; QQQ, IVV if budget allows
-budget_usd_ceiling: null        # Abhay to set
+  # Front month = Databento continuous symbol ranked by prior-day volume (ES.v.0, NQ.v.0);
+  # stype_in is added. One instrument_id per day must be asserted on ingest.
+  futures: {dataset: GLBX.MDP3, schema: mbp-1, stype_in: continuous, symbols: [ES.v.0, NQ.v.0], roll: front_month}
+  # MBP-1 already carries trades: no separate trades-schema purchase. QQQ, IVV if budget allows.
+  equities: {dataset: XNAS.ITCH, schema: mbp-1, stype_in: raw_symbol, symbols: [SPY]}
+budget_usd_ceiling: 25          # USD, approved by Abhay; hard cap on the cumulative spend ledger
 dates:
-  killtest_storm: []            # filled by the radar rule, not by hand
-  killtest_dry: []
+  killtest_storm: []            # filled by the radar rule, not by hand (top 3, rank order)
+  killtest_dry: []              # matched dry day per storm day, same order
+  extended_storm: []            # added: ranks 4..K for the extended sample (never the verdict)
+  extended_dry: []              # added
   heldout_months: []            # chosen before any analysis
 session: {tz: America/New_York, open: "09:30", close: "16:00", trim_minutes: 5}
 histogram: {lag_min_ms: -5, lag_max_ms: 15, bin_us: 50, baseline_ms: [-5, 0]}
@@ -16,16 +23,25 @@ features:
   slow_window_ms: [5.5, 9.0]
   min_triggers_per_min: 50      # [VERIFY]
   fallback_window_min: 5
-corridor: {from: Aurora_IL, to: Carteret_NJ, buffer_km: 10}
+corridor: {from: Aurora_IL, to: Carteret_NJ, buffer_km: 10, sensitivity_buffer_km: 25}  # sensitivity_buffer_km added
 weather:
   bands_ghz: [6, 11, 18]
   outage_db: 30                 # stands in for a 30-40 dB fade margin [VERIFY]
   l50_km_threshold: 10
+  l25_km_threshold: 10          # added: rain_secondary (PRD) and the storm-rule fallback
   min_storm_minutes: 30
 matching: {dry_days: 5, within_weeks: 3, vol_terciles: true}
 killtest:
   permutations: 5000
   go: {slow_share_pp: 10, t50_ms: 0.3, min_days_same_sign: 2, p: 0.01, control_ratio_max: 0.25}
   nogo: {slow_share_pp: 3, t50_ms: 0.1}
+gate0:                          # added: PRD Gate 0 criterion, plus the clock-offset review margin
+  mode_window_ms: [3.9, 4.6]
+  review_margin_us: 200
+secondary:                      # added: pre-registered secondary analyses; never change the verdict
+  alt_baseline_ms: [-3.4, -0.6]
+  K_extended: 6
+  K_min: 3
+  leading_edge_bin_us: 5
 seeds: {bootstrap: 0, permutation: 0, model: 0}
 outcome: null                   # strong | partial | null, written by make killtest

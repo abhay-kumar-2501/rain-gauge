@@ -15,6 +15,7 @@ from pipeline.config import (
     ConfigError,
     Outcome,
     ProjectConfig,
+    SymbolType,
     load_config,
     load_exclusions,
 )
@@ -38,10 +39,16 @@ def test_committed_config_loads() -> None:
     cfg = load_config()
     assert cfg.datasets.futures.dataset == "GLBX.MDP3"
     assert cfg.datasets.futures.record_schema == "mbp-1"
-    assert cfg.datasets.futures.symbols == ("ES", "NQ")
+    assert cfg.datasets.futures.stype_in is SymbolType.CONTINUOUS
+    assert cfg.datasets.futures.symbols == ("ES.v.0", "NQ.v.0")
+    assert cfg.datasets.equities.stype_in is SymbolType.RAW_SYMBOL
     assert cfg.datasets.equities.symbols == ("SPY",)
     assert cfg.corridor.from_ == "Aurora_IL"
-    assert cfg.budget_usd_ceiling is None
+    assert cfg.corridor.sensitivity_buffer_km == 25
+    assert cfg.budget_usd_ceiling == 25
+    assert cfg.gate0.mode_window_ms == (3.9, 4.6)
+    assert cfg.secondary.K_extended == 6
+    assert cfg.histogram.bin_slice(cfg.secondary.alt_baseline_ms) == slice(32, 88)
     assert cfg.outcome is None
     assert cfg.killtest.permutations == 5000
 
@@ -127,6 +134,16 @@ def _set(data: dict[str, Any], dotted: str, value: object) -> dict[str, Any]:
         ("dates.heldout_months", ["2024-13"], "YYYY-MM"),
         ("dates.killtest_storm", ["2024-07-10"], "min_days_same_sign"),
         ("seeds.extra", 1, "extra"),
+        ("datasets.futures.symbols", ["ES"], "continuous symbols"),
+        ("datasets.futures.stype_in", "parent", "stype_in"),
+        ("corridor.sensitivity_buffer_km", 10, "sensitivity_buffer_km"),
+        ("gate0.mode_window_ms", [3.5, 4.6], "inside features.fast_window_ms"),
+        ("gate0.mode_window_ms", [4.6, 3.9], "lo < hi"),
+        ("secondary.alt_baseline_ms", [-3.41, -0.6], "not aligned"),
+        ("secondary.leading_edge_bin_us", 7, "must divide"),
+        ("secondary.K_min", 7, "K_min must not exceed"),
+        ("secondary.K_min", 1, "below killtest.go.min_days_same_sign"),
+        ("dates.extended_storm", ["2024-07-10"] * 2, "unique"),
     ],
 )
 def test_invalid_configs_rejected(
@@ -144,6 +161,24 @@ def test_overlapping_and_heldout_dates_rejected(tmp_path: Path, raw: dict[str, A
     raw["dates"]["killtest_dry"] = ["2024-07-17"]
     raw["dates"]["heldout_months"] = ["2024-07"]
     with pytest.raises(ConfigError, match="held-out months"):
+        load_config(_write(tmp_path, raw))
+
+
+def test_extended_dates(tmp_path: Path, raw: dict[str, Any]) -> None:
+    storm = ["2024-07-10", "2024-07-16", "2024-08-06"]
+    raw["dates"]["killtest_storm"] = storm
+    raw["dates"]["extended_storm"] = ["2024-08-07", "2024-08-08", "2024-08-09"]
+    cfg = load_config(_write(tmp_path, raw))
+    assert len(cfg.dates.extended_storm) == 3
+    raw["dates"]["extended_storm"].append("2024-08-12")
+    with pytest.raises(ConfigError, match="K_extended"):
+        load_config(_write(tmp_path, raw))
+    raw["dates"]["extended_storm"] = ["2024-07-10"]
+    with pytest.raises(ConfigError, match="both killtest_storm and extended_storm"):
+        load_config(_write(tmp_path, raw))
+    raw["dates"]["extended_storm"] = []
+    raw["dates"]["extended_dry"] = ["2024-07-17"]
+    with pytest.raises(ConfigError, match="more dates than extended_storm"):
         load_config(_write(tmp_path, raw))
 
 
