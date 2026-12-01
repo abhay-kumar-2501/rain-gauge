@@ -76,27 +76,27 @@
     ],
     "files": [
       {
-        "path": "/Users/abhaykumar/Library/Application Support/Claude/scratch-workspaces/b4dfa896-d210-4139-a201-1cb8c78efdaf/df852e77-7c84-46be-a570-40c7f2ac47fc/scratch-2026-12-01-03b690/data-shared/features/2025-06-30.parquet",
+        "path": "data/features/2025-06-30.parquet",
         "sha256": "ab98d4489218fb87b418dc8d4f079147eed6e04cce2404466ecc835f80d14ab6"
       },
       {
-        "path": "/Users/abhaykumar/Library/Application Support/Claude/scratch-workspaces/b4dfa896-d210-4139-a201-1cb8c78efdaf/df852e77-7c84-46be-a570-40c7f2ac47fc/scratch-2026-12-01-03b690/data-shared/features/2025-06-02.parquet",
+        "path": "data/features/2025-06-02.parquet",
         "sha256": "48676ff4e10cdb89521aed88204808ead5849295f8ce4d008d052118c90a76e8"
       },
       {
-        "path": "/Users/abhaykumar/Library/Application Support/Claude/scratch-workspaces/b4dfa896-d210-4139-a201-1cb8c78efdaf/df852e77-7c84-46be-a570-40c7f2ac47fc/scratch-2026-12-01-03b690/data-shared/features/2025-07-25.parquet",
+        "path": "data/features/2025-07-25.parquet",
         "sha256": "386b22d538c95a9d864c5baa962892e27bc68a7c53711c130b124d326bddf13e"
       },
       {
-        "path": "/Users/abhaykumar/Library/Application Support/Claude/scratch-workspaces/b4dfa896-d210-4139-a201-1cb8c78efdaf/df852e77-7c84-46be-a570-40c7f2ac47fc/scratch-2026-12-01-03b690/data-shared/features/2025-07-18.parquet",
+        "path": "data/features/2025-07-18.parquet",
         "sha256": "9c6aec57dac4e7ae5ba4e56f6ecd9be68e021acf7d89d030c3fd34c50bb05321"
       },
       {
-        "path": "/Users/abhaykumar/Library/Application Support/Claude/scratch-workspaces/b4dfa896-d210-4139-a201-1cb8c78efdaf/df852e77-7c84-46be-a570-40c7f2ac47fc/scratch-2026-12-01-03b690/data-shared/features/2025-06-26.parquet",
+        "path": "data/features/2025-06-26.parquet",
         "sha256": "177a0a243549370b609997c917314a2c96a38b5e8152bdfa4ad25ce7eaa2033f"
       },
       {
-        "path": "/Users/abhaykumar/Library/Application Support/Claude/scratch-workspaces/b4dfa896-d210-4139-a201-1cb8c78efdaf/df852e77-7c84-46be-a570-40c7f2ac47fc/scratch-2026-12-01-03b690/data-shared/features/2025-06-12.parquet",
+        "path": "data/features/2025-06-12.parquet",
         "sha256": "2614052192f3866b5abd230d5024d89d1921e42832597c85b085656253bd0cd9"
       }
     ]

@@ -302,3 +302,18 @@ def test_report_json_is_complete(tmp_path: Path) -> None:
     did = sec["b_within_day_did"]["es_spy.slow_share"]
     assert did["effect"] == pytest.approx(12.0, abs=2.0)
     assert did["p_value"] < 0.01
+
+
+def test_portable_path_never_records_absolute_paths(tmp_path: Path) -> None:
+    from pipeline.paths import Paths
+
+    repo, external = tmp_path / "repo", tmp_path / "elsewhere" / "data"
+    inside = Paths(root=repo)
+    outside = Paths(root=repo, data_root=external)
+    assert killtest._portable_path(repo / "data/features/d.parquet", inside) == (
+        "data/features/d.parquet"
+    )
+    assert killtest._portable_path(external / "features/d.parquet", outside) == (
+        "data/features/d.parquet"
+    )
+    assert killtest._portable_path(tmp_path / "other/x.parquet", outside) == "x.parquet"

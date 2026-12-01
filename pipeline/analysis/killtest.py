@@ -494,6 +494,18 @@ def write_outcome(outcome: Outcome, path: Path | None = None) -> None:
         raise ValueError(f"{resolved}: outcome did not round-trip")
 
 
+def _portable_path(p: Path, paths: Paths) -> str:
+    """Path for committed reports: repo-relative, or ``data/...`` for an external data dir.
+
+    Never records an absolute local path, so reports stay machine-independent.
+    """
+    if p.is_relative_to(paths.root):
+        return p.relative_to(paths.root).as_posix()
+    if p.is_relative_to(paths.data_dir):
+        return (Path("data") / p.relative_to(paths.data_dir)).as_posix()
+    return p.name
+
+
 def load_pairs(
     cfg: ProjectConfig, paths: Paths, storm: Sequence[date], dry: Sequence[date]
 ) -> tuple[list[DayPair], list[dict[str, str]]]:
@@ -505,9 +517,7 @@ def load_pairs(
             p = paths.features(day)
             files.append(
                 {
-                    "path": p.relative_to(paths.root).as_posix()
-                    if p.is_relative_to(paths.root)
-                    else str(p),
+                    "path": _portable_path(p, paths),
                     "sha256": sha256_file(p),
                 }
             )
