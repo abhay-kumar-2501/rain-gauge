@@ -15,7 +15,7 @@ SCAN_ARGS ?=
 .DEFAULT_GOAL := help
 .PHONY: help setup lint format typecheck test check \
         market market-price weather weather-stream storm-scan features pipeline \
-        gate0 killtest injection figures all
+        gate0 killtest injection figures site-preview all
 
 help: ## List targets
 	@grep -E '^[a-z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -77,7 +77,11 @@ killtest: pipeline gate0 ## P1-P7, Gate 0, then the kill test (writes verdict an
 injection: ## Post-hoc signal-injection sensitivity analysis of the kill test (never changes the verdict)
 	$(PY) pipeline.analysis.injection --all
 
-figures: ## Public hero figure (rain vs matched dry response curve) from the kill-test sample
+figures: ## Hero figure, site/data/curves.json and site/og.png from the kill-test sample
 	$(PY) pipeline.analysis.figures_public --all
+
+SITE_PORT ?= 8000
+site-preview: ## Serve the static site in site/ at http://localhost:$(SITE_PORT)/
+	$(UV) run python -m http.server $(SITE_PORT) --directory site
 
 all: killtest injection figures ## Raw data to the kill test and its sensitivity analysis in one command

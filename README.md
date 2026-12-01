@@ -2,6 +2,8 @@
 
 **No. Not by any amount I could detect.**
 
+**Live page:** [abhay-kumar-2501.github.io/rain-gauge](https://abhay-kumar-2501.github.io/rain-gauge/)
+
 <p align="center">
   <img src="results/figures/hero_rain_vs_dry.png" width="100%"
        alt="Two nearly identical curves: how fast prices in New Jersey react to price moves in Chicago, during heavy rain on the route and on matched dry days. Both peak just under 4 milliseconds; neither shows a bump near the 6.5 millisecond fiber delay.">
@@ -241,7 +243,7 @@ changes the verdict, and recommended accepting the null
 ## What I would do differently
 
 1. **Test the physical prior first.** Count the independent microwave routes and their
-   frequencies before buying data. Ten redundant paths make fiber fallback implausible.
+   frequencies before buying data. With at least nine of them (2020 count), fiber fallback was always unlikely.
 2. **Put the outcome on the microwave edge.** Measure the 3.93–3.98 ms edge and the
    shape of the fast mode, where a partial outage would show, rather than mass at fiber lags.
 3. **Use a clean baseline.** Choose a baseline window that cannot contain the reverse mode.

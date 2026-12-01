@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # provenance in reports resolves the precommit-v1 tag
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.4.0  # setup-uv publishes no floating major tag
