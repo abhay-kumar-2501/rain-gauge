@@ -1,0 +1,31 @@
+# The single source of truth for the pipeline (docs/prd/03-build-spec.md, "Repo layout and config").
+# Read only through pipeline.config.load_config(); never hard-code these values elsewhere.
+# Thresholds under `killtest` are pre-registered in PRECOMMIT.md; tests keep the two in sync.
+datasets:
+  futures: {dataset: GLBX.MDP3, schema: mbp-1, symbols: [ES, NQ], roll: front_month}  # exact roll rule: open question
+  equities: {dataset: XNAS.ITCH, schema: mbp-1, symbols: [SPY]}                         # plus trades; QQQ, IVV if budget allows
+budget_usd_ceiling: null        # Abhay to set
+dates:
+  killtest_storm: []            # filled by the radar rule, not by hand
+  killtest_dry: []
+  heldout_months: []            # chosen before any analysis
+session: {tz: America/New_York, open: "09:30", close: "16:00", trim_minutes: 5}
+histogram: {lag_min_ms: -5, lag_max_ms: 15, bin_us: 50, baseline_ms: [-5, 0]}
+features:
+  fast_window_ms: [3.8, 5.5]
+  slow_window_ms: [5.5, 9.0]
+  min_triggers_per_min: 50      # [VERIFY]
+  fallback_window_min: 5
+corridor: {from: Aurora_IL, to: Carteret_NJ, buffer_km: 10}
+weather:
+  bands_ghz: [6, 11, 18]
+  outage_db: 30                 # stands in for a 30-40 dB fade margin [VERIFY]
+  l50_km_threshold: 10
+  min_storm_minutes: 30
+matching: {dry_days: 5, within_weeks: 3, vol_terciles: true}
+killtest:
+  permutations: 5000
+  go: {slow_share_pp: 10, t50_ms: 0.3, min_days_same_sign: 2, p: 0.01, control_ratio_max: 0.25}
+  nogo: {slow_share_pp: 3, t50_ms: 0.1}
+seeds: {bootstrap: 0, permutation: 0, model: 0}
+outcome: null                   # strong | partial | null, written by make killtest

@@ -1,0 +1,10 @@
+# Exclusion calendar (FR-09). Minutes inside any row are dropped from every downstream table.
+# Columns:
+#   date      YYYY-MM-DD, the session date in America/New_York
+#   start_et  HH:MM (24h, ET) inclusive start; empty together with end_et means the whole day
+#   end_et    HH:MM (24h, ET) exclusive end; empty together with start_et means the whole day
+#   kind      one of: release, fomc, halt, incident, other
+#   note      free text: the release name, halt reason or incident reference
+# Release rows cover +-2 minutes around 08:30, 10:00 and 14:00 ET (e.g. 09:58-10:02).
+# Session trimming (first and last trim_minutes) comes from config/project.yaml, not this file.
+date,start_et,end_et,kind,note
