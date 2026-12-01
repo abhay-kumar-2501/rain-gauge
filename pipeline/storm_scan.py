@@ -645,8 +645,8 @@ def report_markdown(
     *,
     step_minutes: int,
     vix_sha: str,
-    bytes_downloaded: int,
-    files_downloaded: int,
+    radar_bytes: int,
+    radar_files: int,
 ) -> str:
     """Human-readable ranked report."""
     label = sel.rule or "L50"
@@ -667,8 +667,9 @@ def report_markdown(
         f"(minutes with {label} > {thr:g} km, at least "
         f"{cfg.weather.min_storm_minutes} minutes in 09:30-16:00 ET).",
         f"- Volatility proxy: FRED VIXCLS daily close (sha256 `{vix_sha[:16]}...`).",
-        f"- Downloaded: {files_downloaded} files, {bytes_downloaded / 1e9:.2f} GB, streamed "
-        "into memory (no raw radar written to disk).",
+        f"- Radar read: {radar_files} files, {radar_bytes / 1e9:.2f} GB (scan plus "
+        "full-resolution days, from the manifests), streamed into memory: no raw radar is "
+        "written to disk.",
         "",
         "## Selected pairs",
         "",
@@ -766,6 +767,18 @@ def write_config_dates(path: Path, values: dict[str, list[date]]) -> None:
     path.write_text(new, encoding="utf-8")
 
 
+def radar_volume(paths: Paths, summer: int, days: Sequence[date]) -> tuple[int, int]:
+    """Bytes and file count of the radar behind a selection, summed from the manifests."""
+    frames = [paths.manifests_dir / "mrms_scan" / f"{summer}.csv"]
+    frames += [manifest_path(paths, d) for d in days]
+    total = n = 0
+    for f in frames:
+        ok = read_manifest(f).filter(status="ok")
+        total += int(ok["size_bytes"].sum())
+        n += ok.height
+    return total, n
+
+
 # --- stage ---------------------------------------------------------------------------------
 
 
@@ -846,6 +859,8 @@ def run(ctx: StageContext) -> None:
         scan = scan_summer(ctx, store, sampler, summer, vix)
         sel = select(scan, summer, ctx.config, confirm, confirm_top=int(ctx.args.confirm_top))
         res = results_frame(scan, sel)
+        volume = radar_volume(ctx.paths, summer, list(sel.confirmed))
+        ctx.log.info("downloaded in this run: %d files, %.2f GB", store.files, store.bytes / 1e9)
         out = ctx.paths.results_dir / f"storm_scan_{summer}.parquet"
         out.parent.mkdir(parents=True, exist_ok=True)
         res.write_parquet(out)
@@ -855,8 +870,8 @@ def run(ctx: StageContext) -> None:
             ctx.config,
             step_minutes=int(ctx.args.step_minutes),
             vix_sha=vix_sha,
-            bytes_downloaded=store.bytes,
-            files_downloaded=store.files,
+            radar_bytes=volume[0],
+            radar_files=volume[1],
         )
         out.with_suffix(".md").write_text(report, encoding="utf-8")
         ctx.log.info("wrote %s and %s", out, out.with_suffix(".md"))
