@@ -1,0 +1,24 @@
+{
+  "job_id": "d569591f1ef54643974a706e8694dec8",
+  "ingested_utc": "2026-12-01T17:44:25+00:00",
+  "request": {
+    "dataset": "GLBX.MDP3",
+    "schema": "mbp-1",
+    "stype_in": "continuous",
+    "symbols": [
+      "ES.v.0"
+    ],
+    "start": "2025-07-18T13:25:00+00:00",
+    "end": "2025-07-18T20:05:00+00:00",
+    "session_date": "2025-07-18"
+  },
+  "instrument_id": 14160,
+  "cost_usd": 0.466605,
+  "billable_bytes": 278340880,
+  "record_count": 3456806,
+  "first_ts_recv": 1752845100005817265,
+  "last_ts_recv": 1752869099798523679,
+  "file": "raw/market/GLBX.MDP3/2025-07-18.ES.v.0.dbn.zst",
+  "file_bytes": 66711847,
+  "sha256": "18cb5385b5f7e24afab8bbcfd142131951be4c51a0f5e4e20b458f69bb47b00c"
+}

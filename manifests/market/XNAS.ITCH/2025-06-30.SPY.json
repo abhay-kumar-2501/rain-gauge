@@ -1,0 +1,24 @@
+{
+  "job_id": "cfe09985a5aa439d8d4b707eed5bae7f",
+  "ingested_utc": "2026-12-01T17:40:30+00:00",
+  "request": {
+    "dataset": "XNAS.ITCH",
+    "schema": "mbp-1",
+    "stype_in": "raw_symbol",
+    "symbols": [
+      "SPY"
+    ],
+    "start": "2025-06-30T13:25:00+00:00",
+    "end": "2025-06-30T20:05:00+00:00",
+    "session_date": "2025-06-30"
+  },
+  "instrument_id": 15144,
+  "cost_usd": 0.239857,
+  "billable_bytes": 214620560,
+  "record_count": 2675902,
+  "first_ts_recv": 1751289900025856272,
+  "last_ts_recv": 1751313899983243848,
+  "file": "raw/market/XNAS.ITCH/2025-06-30.SPY.dbn.zst",
+  "file_bytes": 58492781,
+  "sha256": "d7ba2e320e71f5077f990aa2eccc062ed92de70280c69726724041d716efd8b9"
+}

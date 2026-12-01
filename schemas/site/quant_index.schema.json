@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/abhay-kumar-2501/rain-gauge/schemas/site/quant_index.schema.json",
+  "title": "Quant aggregate index",
+  "description": "quant/index.json: every allowed control combination and its file (FR-28), plus the pre-registered default.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "pipeline_commit",
+    "windows_s",
+    "thresholds",
+    "years",
+    "default",
+    "files"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schemaVersion"
+    },
+    "pipeline_commit": {
+      "$ref": "#/$defs/commit",
+      "description": "Commit of the pipeline that wrote this file."
+    },
+    "windows_s": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          1,
+          5,
+          30
+        ]
+      }
+    },
+    "thresholds": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "years": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "type": "integer",
+            "minimum": 2010
+          },
+          {
+            "const": "all"
+          }
+        ]
+      }
+    },
+    "default": {
+      "type": "object",
+      "required": [
+        "window_s",
+        "threshold_id",
+        "year"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "window_s": {
+          "enum": [
+            1,
+            5,
+            30
+          ]
+        },
+        "threshold_id": {
+          "type": "string"
+        },
+        "year": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 2010
+            },
+            {
+              "const": "all"
+            }
+          ]
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "window_s",
+          "threshold_id",
+          "year",
+          "path"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "window_s": {
+            "enum": [
+              1,
+              5,
+              30
+            ]
+          },
+          "threshold_id": {
+            "type": "string"
+          },
+          "year": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 2010
+              },
+              {
+                "const": "all"
+              }
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^quant/[a-z0-9_-]+\\.json$",
+            "description": "Relative to site/static/data/."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "commit": {
+      "description": "Git commit hash (7-40 lowercase hex).",
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}$"
+    },
+    "schemaVersion": {
+      "description": "Site schema version; the site build rejects any other value.",
+      "const": 1
+    }
+  }
+}

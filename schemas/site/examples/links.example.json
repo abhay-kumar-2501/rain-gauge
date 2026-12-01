@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "pipeline_commit": "0123abc",
+  "storm_id": "2024-07-10",
+  "fade_margin_db": 30,
+  "hops": [
+    {
+      "id": "h1",
+      "network": "N1",
+      "band_ghz": 11,
+      "length_km": 48.5
+    },
+    {
+      "id": "h2",
+      "network": "N2",
+      "band_ghz": 6,
+      "length_km": 40.0
+    }
+  ],
+  "frames": [
+    {
+      "t_utc": "2024-07-10T17:00:00Z",
+      "rain_mm_h": [
+        0.0,
+        0.0
+      ],
+      "attenuation_db": [
+        0.0,
+        0.0
+      ],
+      "up": [
+        true,
+        true
+      ]
+    },
+    {
+      "t_utc": "2024-07-10T17:02:00Z",
+      "rain_mm_h": [
+        62.0,
+        10.0
+      ],
+      "attenuation_db": [
+        41.3,
+        0.9
+      ],
+      "up": [
+        false,
+        true
+      ]
+    }
+  ]
+}
