@@ -62,9 +62,15 @@ class Paths:
         """``data/``: raw and intermediate data; never committed."""
         return self.data_root if self.data_root is not None else self.root / "data"
 
-    def raw_market(self, dataset: str, day: date) -> Path:
-        """P1 output: ``data/raw/market/<dataset>/<date>.dbn.zst``."""
-        return self.data_dir / "raw" / "market" / dataset / f"{_day(day)}.dbn.zst"
+    def raw_market(self, dataset: str, day: date, symbol: str | None = None) -> Path:
+        """P1 output: ``data/raw/market/<dataset>/<date>.dbn.zst``.
+
+        With ``symbol``, the per-symbol file ``<date>.<symbol>.dbn.zst``: P1 buys one
+        request per symbol so that an optional symbol (e.g. the NQ control) can be bought
+        later without re-buying the others.
+        """
+        stem = _day(day) if symbol is None else f"{_day(day)}.{symbol}"
+        return self.data_dir / "raw" / "market" / dataset / f"{stem}.dbn.zst"
 
     def raw_mrms_dir(self, day: date) -> Path:
         """P3 output directory: ``data/raw/mrms/<date>/`` (GRIB2 files)."""
@@ -73,6 +79,13 @@ class Paths:
     def events(self, pair: str, day: date) -> Path:
         """P2 output: ``data/events/<pair>/<date>.parquet`` (contract ``EVENTS``)."""
         return self.data_dir / "events" / pair / f"{_day(day)}.parquet"
+
+    def realized_vol(self, day: date) -> Path:
+        """P2 side output: ``data/rv/<date>.parquet``, per-minute ES realized volatility.
+
+        Holds only the derived volatility (no prices), computed where the raw book is read.
+        """
+        return self.data_dir / "rv" / f"{_day(day)}.parquet"
 
     @property
     def geo_dir(self) -> Path:
@@ -96,6 +109,14 @@ class Paths:
     def histograms(self, pair: str, day: date) -> Path:
         """P6 output: ``data/hist/<pair>/<date>.parquet`` (contract from ``histogram_contract``)."""
         return self.data_dir / "hist" / pair / f"{_day(day)}.parquet"
+
+    def histograms_fine(self, pair: str, day: date) -> Path:
+        """P6 leading-edge output: ``data/hist_fine/<pair>/<date>.parquet``.
+
+        Same contract as :meth:`histograms` on the ``secondary.leading_edge_bin_us`` grid,
+        replicate 0 only (pre-registered secondary analysis d).
+        """
+        return self.data_dir / "hist_fine" / pair / f"{_day(day)}.parquet"
 
     def features(self, day: date) -> Path:
         """P7 output: ``data/features/<date>.parquet`` (contract ``FEATURES``)."""
@@ -126,6 +147,10 @@ class Paths:
     def spend_ledger(self) -> Path:
         """``manifests/spend_ledger.csv``: cumulative Databento spend, capped by the cost guard."""
         return self.manifests_dir / "spend_ledger.csv"
+
+    def market_manifest(self, dataset: str, symbol: str, day: date) -> Path:
+        """P1 manifest: ``manifests/market/<dataset>/<date>.<symbol>.json``."""
+        return self.manifests_dir / "market" / dataset / f"{_day(day)}.{symbol}.json"
 
     # --- site ---------------------------------------------------------------------
     @property

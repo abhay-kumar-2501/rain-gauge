@@ -13,7 +13,7 @@ DATES ?= --all
 
 .DEFAULT_GOAL := help
 .PHONY: help setup lint format typecheck test check \
-        market weather features pipeline gate0 killtest analysis export all site
+        market market-price weather features pipeline gate0 killtest analysis export all site
 
 help: ## List targets
 	@grep -E '^[a-z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -45,6 +45,9 @@ market: ## P1 ingest (cost-guarded), P2 events, P6 histograms
 	$(PY) pipeline.ingest_market $(DATES)
 	$(PY) pipeline.extract_events $(DATES)
 	$(PY) pipeline.histograms $(DATES)
+
+market-price: ## P1 dry run: resolve symbols and price every request; buys nothing
+	$(PY) pipeline.ingest_market $(DATES) --dry-run
 
 weather: ## P3 radar ingest, P4 geometry, P5 path rain
 	$(PY) pipeline.ingest_mrms $(DATES)
