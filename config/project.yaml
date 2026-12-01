@@ -52,4 +52,4 @@ secondary:                      # added: pre-registered secondary analyses; neve
   K_min: 3
   leading_edge_bin_us: 5
 seeds: {bootstrap: 0, permutation: 0, model: 0}
-outcome: null                   # strong | partial | null, written by make killtest
+outcome: "null"                 # strong | partial | null, written by make killtest
