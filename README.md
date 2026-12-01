@@ -1,62 +1,226 @@
-# Rain Gauge
+# Does rain slow the Chicago–New Jersey trade? A pre-registered null
 
-Stopped. The pre-registered kill test came back null, so I didn't build the site.
+I tested whether heavy rain along the 1,181 km microwave path from CME's data centre in
+Aurora, Illinois to Nasdaq's in Carteret, New Jersey slows high-frequency ES→SPY lead-lag,
+by knocking out microwave hops and pushing traffic onto slower fiber. I found no
+detectable effect. The verdict, computed by code from thresholds I froze and tagged in git
+before buying any market data, is **null** (pre-registered rule: inconclusive, which is
+scored as null). The takeaway: the speed-of-light microwave edge at about 3.95 ms survives
+corridor storms, which is what you would expect if many redundant wireless routes cross
+the corridor.
 
-## The idea
+Total market-data cost: $15.09 (36 Databento requests, 12 trading days).
 
-High-frequency trading firms send signals from Chicago (CME Aurora, where the E-mini S&P 500 futures, ES, trade) to New Jersey (Nasdaq Carteret, where the SPY ETF trades) over microwave links, which take about 3.96 ms, rather than fiber, which takes about 6.5 ms. Microwave fades in heavy rain. I asked whether storms along the 1,181 km path visibly slow the ES to SPY lead-lag relationship. I used Databento tick data and NOAA MRMS radar to look. If it worked, the plan was an interactive site showing the effect.
+## Why it might have worked
 
-## What I built
+- **Two roads.** Light in air covers the 1,181 km great circle in about 3.94 ms. Microwave
+  tower chains get to about 3.96 ms ([Bhattacherjee et al., IMC 2020](https://bdebopam.github.io/papers/imc2020-hft.pdf));
+  the best fiber takes about 6.5 ms ([Laughlin, Aguirre and Grundfest](https://arxiv.org/pdf/1302.5966)).
+- **Rain fade.** Microwave links lose signal in heavy rain, more at higher frequencies.
+  At 50 mm/h, ITU-R P.838-3 gives roughly 2.1 dB/km at 11 GHz against 0.36 dB/km at
+  6 GHz. IMC 2020 documents at least one fast network running mainly at 11 GHz with
+  48.5 km median hops.
+- **A precedent.** [Shkilko and Sokolov (Journal of Finance, 2020)](https://econpapers.repec.org/RePEc:bla:jfinan:v:75:y:2020:i:6:p:2899-2927)
+  found that in heavy corridor rain during 2011–2012, price impact and effective spreads
+  fell about 7% and volatility about 6%. The effect was gone by 2013–2014. Nobody had measured latency in rain directly.
 
-All of this has been removed from `main`. It is preserved at the tag `pipeline-final` (see below).
+The hypothesis: in rain minutes, some ES→SPY responses should move from the ~4 ms
+microwave mode to a ~6.5 ms fiber mode. The original plan is in [`docs/prd/`](docs/prd/).
 
-- A Python pipeline:
-  - Databento ingest with a cost guard and a spend ledger.
-  - Signed trigger-to-response histograms at 50 microsecond resolution.
-  - MRMS path-rain and attenuation estimates along the route.
-  - Per-minute features built from the above.
-- A pre-registration, with thresholds frozen in a git tag (`precommit-v1`) before any market data was bought.
-- A Gate 0 sanity check on a clear-weather day.
-- A kill test: matched storm and dry days, a circular-shift permutation test, a block bootstrap, and an ES to NQ control.
-- CI with lint, strict mypy and 361 tests.
+## Method
 
-## What happened
+**Data.**
+- CME Globex MDP3 (ES and NQ front month) and Nasdaq TotalView-ITCH (SPY), MBP-1, from
+  Databento. Exchange timestamps (`ts_event`, nanoseconds) on both sides, never receive
+  times.
+- NOAA MRMS radar precipitation rate, every 2 minutes, sampled at 1 km steps along the
+  great circle Aurora→Carteret with a ±10 km buffer. A minute is a **rain minute** when more
+  than 10 km of the path has rain above 50 mm/h (`L50` > 10 km). Labels come from radar and
+  geometry only, before any market data for that minute is looked at.
 
-Gate 0 passed. The clear-day histogram (2025-06-02) had a forward mode at 4.225 ms, inside the pre-set 3.9 to 4.6 ms window, and a mirrored reverse mode at -3.975 ms. On the other five days in the sample the forward mode sat at 3.975 ms, close to the straight-line speed-of-light limit of about 3.95 ms. Several of the informational sanity checks did not meet their expected values (peak width, leading-edge rise, clock offset), so it was a pass on the pre-registered criterion rather than a clean bill of health.
+**Measurement.** For each trading minute I build a signed trigger→response histogram:
+triggers are ES events that move the trade price or top-of-book mid (signed up/down),
+responses are SPY quote changes and aggressive trades at Nasdaq, each weighted by trigger
+sign × response sign, on 50 µs bins from −5 to +15 ms. Outcomes:
 
-The kill test compared rain minutes on three storm days (2025-06-30, 2025-07-25, 2025-06-26) with matched dry days. The verdict was null (inconclusive): no go, weak-go or no-go rule held, and the pre-registration says to treat that as the weaker verdict.
+- `slow_share` (primary): response mass in the fiber window 5.5–9.0 ms ÷ mass in 3.8–9.0 ms,
+  after subtracting a baseline level.
+- `t50` (secondary): the lag by which half of the 0–15 ms response has arrived.
 
-| Outcome (ES to SPY) | Effect | p | Pre-set bar |
-|---|---|---|---|
-| slow_share, primary baseline | +10.5 pp | 0.18 | +10 pp and p < 0.01 |
-| slow_share, alternative baseline | +1.3 pp | 0.53 | n/a (secondary) |
-| t50 (median lag) | +0.126 ms | 0.024 | +0.3 ms and p < 0.01 |
+**Pre-registration.** [`PRECOMMIT.md`](PRECOMMIT.md) fixes the outcomes, windows, storm-day
+rule, statistics, seeds and verdict thresholds. It was committed and tagged `precommit-v1`
+at 11:34 UTC; the first market-data purchase in [`manifests/spend_ledger.csv`](manifests/spend_ledger.csv)
+is at 12:46 UTC the same day. One amendment (spend ceiling $25 → $50) and one
+pre-unblinding note were added before any storm-day data was bought; neither changed a
+definition or threshold.
 
-The slow_share effect collapses once the baseline window is changed. The t50 shift is statistically visible but well below the 0.3 ms bar, and it is largely explained by market activity: storm-day minutes without rain shifted about as much (+0.08 ms, against +0.05 to +0.18 ms for rain minutes).
+**Gate 0.** Before buying storm days, a single clear day must show a sharp ES→SPY mode
+between 3.9 and 4.6 ms, or the project stops.
 
-## Why I stopped
+**Kill test.**
+- Storm days chosen by a fixed radar rule, never from news: a scan of summer 2025 (63
+  sessions) ranked days by minutes with `L50` > 10 km in trading hours. Top 3:
+  2025-06-30, 2025-07-25, 2025-06-26.
+- Each matched to a dry day on the same weekday in the same month with similar VIX.
+- Effect = mean over rain minutes − mean over the same minutes of day on the matched dry
+  day, pooled over the three pairs.
+- Significance: circular-shift permutation test (5,000 rotations of the rain labels within
+  each day). Interval: 95% moving-block bootstrap (15-minute blocks, 2,000 resamples).
+- Control: the same test on ES→NQ, both inside Aurora.
 
-- The 3.95 ms microwave edge survives corridor rain. The share of mass at the edge is the same in rain and no-rain minutes of the same storm day (for example 0.145 vs 0.139). This is consistent with roughly ten or more redundant wireless routes on the corridor: rain on one path moves traders to another wireless path a few microseconds slower, not to fiber.
-- The 5.5 to 9 ms "slow" window has no bump near the ~6.5 ms fiber latency. Its mass is the tail of a second fast peak at 4.2 to 4.3 ms, so the primary outcome had no signal to catch.
-- The primary baseline window (-5 to 0 ms) overlapped the reverse SPY to ES peak.
-- ES to NQ turned out not to be a valid latency control. Its t50 measures co-movement inside CME's matching engine, and its slow_share had one usable minute out of 444.
-- The only residual is about 0.06 to 0.09 ms after adjusting for activity. That is about a fifth of the pre-set bar, and I found it after looking at the data. Testing it would be fishing, and even a positive result would reflect a change in the shape of the fast microwave mode, not fiber fallback.
+## Results
 
-Two independent reviews, one on statistics and one on market microstructure, agreed with accepting the null and stopping. A confirmatory run on ten new storm and dry pairs from summer 2024 was costed at about $26 and declined.
+### Gate 0: the measurement works
 
-## What I'd do differently
+![Gate 0 histogram, 2025-06-02](results/figures/gate0_2025-06-02.png)
 
-- Test the physical prior (route redundancy) before building anything.
-- Choose the outcome on the microwave edge itself rather than on a fiber-fallback window.
-- Pick a baseline window that is clear of the reverse peak.
-- Use a control that actually measures path latency.
+On the clear day 2025-06-02 (372 minutes, 249,533 triggers) the response rises sharply
+just below 4 ms. The fast mode is bimodal: aggressive-trade responses peak at 3.975 ms and
+quote responses at 4.225 ms, which is where the reported mode lands (FWHM 0.509 ms, peak
+28.5 baseline SDs). The reverse SPY→ES mode mirrors it at −3.975 ms. On the other five
+dates logged, both modes sit at ±3.975 ms. Gate 0 **passed**
+([`results/gate0_2025-06-02.json`](results/gate0_2025-06-02.json)). The fiber window
+5.5–9.0 ms is nearly empty on the clear day.
 
-## Cost
+### Kill test: null
 
-About $15 of market data (the spend ledger sums to $15.09).
+Rain minutes minus matched dry minutes, ES→SPY, top 3 storm days
+([`results/killtest_report.md`](results/killtest_report.md)):
 
-## Where things are
+| Outcome | Effect | 95% interval | Permutation p | Pre-set Go bar |
+|---|---|---|---|---|
+| `slow_share`, primary baseline (−5 to 0 ms) | +10.5 pp | [+1.8, +24.5] | 0.176 | ≥ +10 pp, p < 0.01, control ratio < 0.25 |
+| `slow_share`, alternative baseline (−3.4 to −0.6 ms), pre-registered secondary | +1.3 pp | [−1.0, +3.4] | 0.534 | (reported, not used for the verdict) |
+| `t50` | +0.126 ms | [+0.085, +0.181] | 0.024 | ≥ +0.3 ms, p < 0.01, control ratio < 0.25 |
 
-The full code, the pre-registration, the kill-test report and the independent review are at the tag [`pipeline-final`](https://github.com/abhay-kumar-2501/rain-gauge/tree/pipeline-final). The most useful files there are `results/killtest_report.md` and `results/killtest_review.md`. The pre-registration is at the tag `precommit-v1`.
+- **Go** failed: neither outcome reached p < 0.01, `t50` was under half the 0.3 ms bar, and
+  the control-ratio condition failed for both.
+- **Weak go** (storm-onset and top-dose subsets) failed on every condition.
+- **No-go** also failed: it required |`slow_share`| < 3 pp and |`t50`| < 0.1 ms.
+- No rule held, so the pre-registered verdict is **inconclusive, scored as null**.
 
-The repository is otherwise empty on purpose. There is no license file.
+The primary `slow_share` crossing 10 pp in magnitude is not a signal: its baseline window
+contains the reverse SPY→ES mode (see below), one storm/dry pair contributes +29 pp while
+another is −0.3 pp, and on the clean baseline the effect is +1.3 pp.
+
+## Sensitivity: how big a fiber shift could I have missed? (post hoc)
+
+This section was written after the verdict and changes nothing pre-registered
+([`results/injection_report.md`](results/injection_report.md)).
+
+I injected a synthetic fallback into the real data: in each rain minute of the storm days, a fraction
+*f* of the signed responses in the 3.8–5.5 ms window is moved 2.5 ms later, into the fiber
+window, with binomial rerouting noise. I then ran the pre-registered estimator and
+permutation test on 1,000 placebo labellings per *f* (rotations of each day's real rain
+labels). At *f* = 0 the recomputation matches the pipeline's outputs exactly and the
+false-positive rate on the top 3 storm days is 4.4–5.0% at p < 0.05.
+
+![Power to detect an injected fiber shift](results/figures/injection_power.png)
+
+Top 3 storm days:
+
+| Outcome | 80% power at p < 0.05 | Smallest *f* the observed interval excludes |
+|---|---|---|
+| `slow_share`, alternative (clean) baseline | *f* = 4.5% | *f* > 3.8% |
+| `slow_share`, primary (pre-registered) baseline | *f* = 15.3% | *f* > 25.0% |
+| `t50` | *f* = 8.7% | *f* > 14.4% |
+
+With all six storm/dry pairs the clean-baseline figures are 3.3% (80% power) and 4.7%
+(excluded).
+
+What this does and does not bound. *f* is a share of the **delayed market response
+mass**: the share of SPY's reaction to ES that arrives 2.5 ms late. It is **not** a bound on
+how much traffic went over fiber. If one firm loses its microwave link and reroutes, other
+firms on surviving microwave routes still respond at about 4 ms, and the market response
+does not move. The injection model is also one stylised fallback; a reroute onto a slightly
+slower wireless route (microseconds, not milliseconds) is invisible to this design.
+
+## Why the null is the expected answer
+
+- **Route redundancy.** IMC 2020 counted nine connected licensed microwave networks between
+  CME and New Jersey in April 2020; by 2025 the reviewers' estimate is ten or more,
+  tens of km apart. Storm cells are 10–30 km across on a 1,181 km path. Losing one route
+  moves traders to another wireless route, not to fiber.
+- **No fiber bump.** The 5.5–9 ms window holds no bump near 6.5 ms; its mass is
+  the smooth tail of the 4.2 ms quote-response peak.
+- **The microwave edge is intact.** Within the same storm day, the share of mass at the
+  3.93–3.98 ms edge is the same in rain and no-rain minutes (for example 0.145 vs 0.139).
+- **Design flaws I found, recorded before unblinding or in review.**
+  - The primary baseline window (−5 to 0 ms) contains the reverse SPY→ES mode at −3.975 ms:
+    on the clear day its level is about 398 counts per bin against about 6 on the
+    alternative window. I logged this in a pre-unblinding note after Gate 0.
+  - ES→NQ is not a latency control. Its `t50` (0.03–0.27 ms) measures co-movement inside
+    CME's matching engine, and its `slow_share` had 1 usable minute out of 444, so the
+    control ratio carries no information.
+- **The `t50` shift is mostly activity.** On dry days `t50` falls from 4.51 to 4.34 ms
+  across trigger-count quintiles, and rain minutes had 0.51–0.75× the triggers of their
+  matched dry minutes. Storm-day minutes *without* rain show a similar raw shift
+  (+0.08 ms against +0.05 to +0.18 ms for rain minutes).
+- **The residual I did not chase.** After adjusting for activity, an exploratory residual
+  of about +0.06–0.09 ms remains, positive on 6 of 6 pairs. I did not run the confirmatory
+  test (10 new pairs from summer 2024, about $26): the outcome was chosen after seeing the
+  data, it is about a fifth of the 0.3 ms bar, and fiber fallback large enough to produce it
+  would need roughly 30 pp of mass in the fiber window, against an observed shift of
+  1–2 pp. Even if real, it would be a change in the shape of the microwave mode, not
+  fiber fallback.
+
+Two independent reviews after unblinding, one on statistics and one on market
+microstructure, recomputed the primary effects with separate code, found no bug that
+changes the verdict, and recommended accepting the null
+([`results/killtest_review.md`](results/killtest_review.md)).
+
+## What I would do differently
+
+1. **Test the physical prior first.** Count the independent microwave routes and their
+   frequencies before buying data. Ten redundant paths make fiber fallback implausible.
+2. **Put the outcome on the microwave edge.** Measure the 3.93–3.98 ms edge and the
+   shape of the fast mode, where a partial outage would show, rather than mass at fiber lags.
+3. **Use a clean baseline.** Choose a baseline window that cannot contain the reverse mode.
+4. **Use a real path-latency control,** such as a pair that crosses a different corridor,
+   instead of a same-building pair that measures matching-engine co-movement.
+
+## Reproduce
+
+Prerequisites:
+- [uv](https://docs.astral.sh/uv/) (installs the locked Python environment).
+- A Databento API key in the `DATABENTO_API_KEY` environment variable (or a local `.env`,
+  which is gitignored). Never commit it. The full pull cost $15.09 at the time; every
+  request is priced first and an on-disk ledger hard-caps cumulative spend at $50.
+- Radar comes from the public, anonymous `s3://noaa-mrms-pds` bucket at no cost.
+
+```sh
+make setup          # uv sync --frozen
+make check          # ruff, mypy (strict), pytest: what CI runs
+make market-price   # dry run: resolves symbols and prices every request, buys nothing
+make killtest       # buys market data (cost-guarded), radar, features, Gate 0, kill test
+make injection      # post-hoc signal-injection sensitivity analysis
+```
+
+Storm and dry dates are already in `config/project.yaml`, written by the radar scan
+(`make storm-scan` reruns it). Every stage accepts `DATES="--date YYYY-MM-DD"`. Reports and
+figures land in `results/`; raw and intermediate data go to `data/`, which is gitignored.
+
+Raw market data is not redistributed (Databento licence). The repo contains only derived
+reports, figures and manifests (job IDs, request costs, radar keys and hashes).
+
+## Repo map
+
+```text
+PRECOMMIT.md     pre-registration: outcomes, thresholds, amendments, pre-unblinding note
+config/          project.yaml (thresholds, dates, seeds), exclusion calendar
+pipeline/        ingest, geometry, path rain, histograms, features
+  analysis/      gate0, killtest, secondary analyses, injection
+results/         reports, verdict.json, figures
+manifests/       Databento and MRMS manifests, spend ledger
+docs/prd/        original product requirements
+tests/           pytest suite
+```
+
+**Process.** Pre-registration tagged `precommit-v1` before any market data was bought;
+the analysed code tagged `pipeline-final`; work merged through pull requests, with CI
+(ruff, mypy strict, about 370 tests) on each. The PRD also planned a public website and a 2011–2012
+comparison; I dropped both after the null.
+
+## Licence
+
+No licence is granted yet. All rights reserved until a licence file is added.
