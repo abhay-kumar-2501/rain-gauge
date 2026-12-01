@@ -28,6 +28,7 @@ raw counts: pooling sums counts, so a quiet minute simply contributes little.
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -542,7 +543,11 @@ def run(ctx: StageContext) -> None:
     site_json, og = site_paths(ctx.paths)
     write_compact_json(site_json, site_curves(curves, placebo, w, cfg))
     plot_og(curves, w, og)
-    ctx.log.info("wrote %s, %s, %s, %s, %s", png, svg, js, site_json, og)
+    # No-JavaScript fallback image for the site's interactive chart.
+    fallback = ctx.paths.public_site_dir / "img" / png.name
+    fallback.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(png, fallback)
+    ctx.log.info("wrote %s, %s, %s, %s, %s, %s", png, svg, js, site_json, og, fallback)
 
 
 if __name__ == "__main__":

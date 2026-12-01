@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does heavy rain slow Wall Street's fastest connection? No.</title>
+<meta name="description" content="Not by any amount I could detect. A pre-registered test of whether heavy rain on the Chicago to New Jersey microwave route slows the market's fastest signal, using real exchange timestamps and NOAA radar.">
+<meta name="author" content="Abhay Kumar">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101418" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://abhay-kumar-2501.github.io/rain-gauge/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rain Gauge">
+<meta property="og:url" content="https://abhay-kumar-2501.github.io/rain-gauge/">
+<meta property="og:title" content="Does heavy rain slow Wall Street's fastest connection?">
+<meta property="og:description" content="No. Not by any amount I could detect.">
+<meta property="og:image" content="https://abhay-kumar-2501.github.io/rain-gauge/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The question, the answer 'No.', and two nearly identical curves of signal delay from Chicago to New Jersey in storms and on dry days, with no bump in the fiber zone.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Does heavy rain slow Wall Street's fastest connection?">
+<meta name="twitter:description" content="No. Not by any amount I could detect.">
+<meta name="twitter:image" content="https://abhay-kumar-2501.github.io/rain-gauge/og.png">
+<meta name="twitter:image:alt" content="The question, the answer 'No.', and two nearly identical curves of signal delay in storms and on dry days.">
+
+<link rel="stylesheet" href="style.css">
+<script src="chart.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#story">Skip to the story</a>
+
+<header class="hero" aria-labelledby="q">
+  <div class="wrap hero-grid">
+    <div class="hero-text">
+      <p class="kicker">A pre-registered experiment · summer 2025</p>
+      <h1 id="q">Does heavy rain slow Wall Street's fastest connection?</h1>
+      <p class="answer" aria-label="Answer: No.">No.</p>
+      <p class="answer-line">Not by any amount I could detect.</p>
+      <p class="hero-note">Storm minutes and dry minutes give the same curve: the market's fastest reactions still arrive just under 4&nbsp;milliseconds, and no bump appears where a fall-back to fiber cable would show.</p>
+      <a class="scroll-cue" href="#story">How I tested it <span aria-hidden="true">↓</span></a>
+    </div>
+
+    <figure class="chart-card" aria-labelledby="chart-title">
+      <figcaption class="chart-head">
+        <h2 id="chart-title" class="chart-title">Storm or no storm, the signal arrives on time</h2>
+        <p class="chart-sub">Delay between a price move in Chicago and New Jersey's reaction. Real exchange data, not a simulation.</p>
+      </figcaption>
+
+      <div class="controls" role="group" aria-label="Which lines to show">
+        <button type="button" class="seg" data-show="storm" aria-pressed="true"><span class="sw sw-storm" aria-hidden="true"></span>Storm minutes</button>
+        <button type="button" class="seg" data-show="dry" aria-pressed="true"><span class="sw sw-dry" aria-hidden="true"></span>Matched dry days</button>
+      </div>
+
+      <div id="chart" class="chart" tabindex="0" role="group" aria-roledescription="interactive chart"
+           aria-label="Response curves for storm minutes and matched dry minutes, 2 to 12 milliseconds"
+           aria-describedby="chart-desc chart-keys">
+        <noscript>
+          <img src="img/hero_rain_vs_dry.png" width="1800" height="1035"
+               alt="Two nearly identical curves: how fast prices in New Jersey react to price moves in Chicago, during heavy rain on the route and on matched dry days. Both peak just under 4 milliseconds; neither shows a bump near the 6.5 millisecond fiber delay.">
+        </noscript>
+      </div>
+      <p id="chart-desc" class="sr-only">Two nearly identical curves: how fast prices in New Jersey react to price moves in Chicago, during heavy rain on the route and on matched dry days. Both rise sharply and peak just under 4 milliseconds, the microwave speed. The shaded fiber zone from 5.5 to 9 milliseconds, around the 6.5 millisecond fiber delay, holds only a low, smooth tail and no bump.</p>
+      <p id="chart-keys" class="sr-only">Use the left and right arrow keys to step through the delays and hear both values.</p>
+
+      <p class="readout" id="readout" aria-live="polite">Hover or tap the chart to read the values.</p>
+      <p class="fiber-note"><span class="fiber-chip" aria-hidden="true"></span>Shaded: the fiber zone (5.5–9&nbsp;ms; fiber takes about 6.5&nbsp;ms). If rain pushed traffic onto fiber, a bump would appear there.</p>
+
+      <div class="whatif">
+        <div class="btn-row">
+          <button type="button" id="whatif-btn" class="btn" aria-pressed="false" aria-controls="whatif-panel">What would a fiber slowdown look like?</button>
+          <button type="button" id="zoom-btn" class="btn btn-ghost" aria-pressed="false" aria-controls="chart">Zoom in on the fiber zone</button>
+        </div>
+        <div id="whatif-panel" class="whatif-panel" hidden>
+          <label for="whatif-f" class="whatif-label"><span class="sw sw-illus" aria-hidden="true"></span><span id="whatif-text">Illustration: what 10% of fast reactions delayed to fiber would look like</span></label>
+          <input type="range" id="whatif-f" min="2" max="30" step="1" value="10" aria-describedby="whatif-help">
+          <p id="whatif-help" class="small">Drawn from the real dry-day curve: that share of the reactions arriving at 3.8–5.5&nbsp;ms is moved 2.5&nbsp;ms later, the same model as the <a href="https://github.com/abhay-kumar-2501/rain-gauge/blob/main/results/injection_report.md">sensitivity analysis</a>. The real storm line shows no such bump.</p>
+        </div>
+      </div>
+    </figure>
+  </div>
+</header>
+
+<main id="story">
+  <section class="wrap story" aria-labelledby="story-h">
+    <h2 id="story-h" class="sr-only">The story in three steps</h2>
+    <ol class="steps">
+      <li class="step">
+        <p class="step-n">1 · The setup</p>
+        <p>Trading firms beam price signals between Chicago and New Jersey over chains of microwave towers. It takes about <strong>4 milliseconds</strong> (thousandths of a second), against about <strong>6.5</strong> by fiber cable.</p>
+      </li>
+      <li class="step">
+        <p class="step-n">2 · The question</p>
+        <p>Heavy rain weakens microwave signals, and in 2011–12 heavy rain on this route measurably changed how the market traded. So when big storms sat on the route in summer 2025, did the fastest connection slow down?</p>
+      </li>
+      <li class="step">
+        <p class="step-n">3 · The answer</p>
+        <p><strong>No detectable slowdown.</strong> The fastest reactions kept arriving just under 4&nbsp;ms, rain or shine. The likely reason: at least nine competing tower networks crossed the route in a 2020 count, and a storm covers only a small piece of the 1,181&nbsp;km path.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wrap why" aria-labelledby="why-h">
+    <div class="section-head">
+      <p class="eyebrow">The likely reason</p>
+      <h2 id="why-h">Why rain doesn't knock it out</h2>
+    </div>
+    <figure class="schematic-card" tabindex="0" role="region" aria-label="Route schematic">
+      <svg class="schematic" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" font-family="inherit" role="img" aria-labelledby="sch-t sch-d">
+        <title id="sch-t">Schematic: Chicago to New Jersey routes</title>
+        <desc id="sch-d">Schematic, not a map. Several microwave tower routes (about 4 ms) and one fiber route (about 6.5 ms) link Chicago to New Jersey over about 1,181 km. A storm cell 10 to 30 km across, drawn to scale along the route, covers a short stretch of one microwave route.</desc>
+        <rect class="s-bg" width="900" height="340"/>
+        <text class="s-ink" x="450" y="32" text-anchor="middle" font-size="22" font-weight="bold">One storm covers a small piece of one route</text>
+        <text class="s-muted" x="450" y="56" text-anchor="middle" font-size="14">Schematic, not a map. Storm drawn to scale; five lines stand for at least nine networks (2020 count).</text>
+        <g class="s-ink-fill"><circle cx="80" cy="170" r="9"/><circle cx="820" cy="170" r="9"/></g>
+        <text class="s-ink" x="80" y="300" text-anchor="middle" font-size="17" font-weight="bold">Chicago</text>
+        <text class="s-muted" x="80" y="320" text-anchor="middle" font-size="13">futures exchange</text>
+        <text class="s-ink" x="820" y="300" text-anchor="middle" font-size="17" font-weight="bold">New Jersey</text>
+        <text class="s-muted" x="820" y="320" text-anchor="middle" font-size="13">stock exchange</text>
+        <line class="s-tick" x1="80" y1="180" x2="80" y2="282"/>
+        <line class="s-tick" x1="820" y1="180" x2="820" y2="282"/>
+        <g class="s-mw" fill="none" stroke-width="2.4" stroke-dasharray="10 5">
+          <path d="M80 170 C 250 92, 650 92, 820 170"/>
+          <path d="M80 170 C 250 112, 650 112, 820 170"/>
+          <path d="M80 170 C 250 132, 650 132, 820 170"/>
+          <path d="M80 170 C 250 152, 650 152, 820 170"/>
+          <path d="M80 170 L 820 170"/>
+        </g>
+        <text class="s-mw-text" x="450" y="84" text-anchor="middle" font-size="16" font-weight="bold">Microwave tower routes: about 4 ms</text>
+        <path class="s-fiber" d="M80 170 C 200 250, 330 225, 450 248 S 700 260, 820 170" fill="none" stroke-width="3"/>
+        <text class="s-muted" x="450" y="276" text-anchor="middle" font-size="16" font-weight="bold">Fiber cable: about 6.5 ms</text>
+        <g transform="translate(535 142.6)">
+          <ellipse class="s-storm" cx="0" cy="0" rx="9.5" ry="9" fill-opacity="0.85" stroke-width="1"/>
+          <g class="s-rain" stroke-width="1.6">
+            <line x1="-6" y1="11" x2="-8" y2="18"/><line x1="0" y1="11" x2="-2" y2="18"/><line x1="6" y1="11" x2="4" y2="18"/>
+          </g>
+        </g>
+        <line class="s-ink-stroke" x1="541" y1="134" x2="600" y2="106" stroke-width="1"/>
+        <text class="s-ink" x="604" y="102" font-size="14">storm cell, 10 to 30 km across</text>
+        <text class="s-muted" x="604" y="119" font-size="14">route: 1,181 km</text>
+      </svg>
+    </figure>
+    <ul class="facts-list">
+      <li><strong>Many roads.</strong> A 2020 study counted at least nine connected microwave networks between Chicago's futures exchange and New Jersey (<a href="https://bdebopam.github.io/papers/imc2020-hft.pdf">Bhattacherjee et al., IMC 2020</a>); the reviewers' estimate for 2025 is ten or more, tens of km apart.</li>
+      <li><strong>Small storms, long route.</strong> Storm cells are 10–30&nbsp;km across; the path is 1,181&nbsp;km. Losing one route most likely moves traders to another wireless route, not to fiber.</li>
+      <li><strong>The fastest edge held.</strong> On the same storm day, the share of the reaction arriving at the 3.93–3.98&nbsp;ms speed-of-light edge was the same in rain and no-rain minutes (for example 0.145 vs 0.139).</li>
+    </ul>
+  </section>
+
+  <section class="wrap how" aria-labelledby="how-h">
+    <div class="section-head">
+      <p class="eyebrow">Credibility</p>
+      <h2 id="how-h">How I know</h2>
+    </div>
+    <ul class="cards">
+      <li class="card">
+        <p class="card-big">Rules first</p>
+        <p>Outcomes, pass/fail thresholds and the storm-day rule were committed and tagged <a href="https://github.com/abhay-kumar-2501/rain-gauge/blob/precommit-v1/PRECOMMIT.md"><code>precommit-v1</code></a> at 11:34&nbsp;UTC. The first market-data purchase came at 12:46&nbsp;UTC the same day.</p>
+      </li>
+      <li class="card">
+        <p class="card-big">Real clocks</p>
+        <p>Exchange timestamps in nanoseconds from CME (Chicago) and Nasdaq (New Jersey), never receive times, plus NOAA radar every 2&nbsp;minutes along the whole route.</p>
+      </li>
+      <li class="card">
+        <p class="card-big">445 storm minutes</p>
+        <p>On 3 storm days picked by a fixed radar rule, never from the news, each compared with the same minutes on a matched dry day (same weekday and month, similar volatility).</p>
+      </li>
+      <li class="card">
+        <p class="card-big">Checked twice</p>
+        <p>Two independent reviews, one on statistics and one on market microstructure, recomputed the main effects with separate code and found no bug that changes the verdict.</p>
+      </li>
+      <li class="card">
+        <p class="card-big">$15.09</p>
+        <p>Total cost of the market data: 36 requests covering 12 trading days. Radar is free and public.</p>
+      </li>
+    </ul>
+    <div class="bound">
+      <h3>How big a slowdown could hide?</h3>
+      <p>Under a simple model in which some of the market's fast reactions are delayed to fiber speed, the cleanest measure rules out more than <strong>about 4%</strong> of them being delayed (<strong>25%</strong> on the noisier measure chosen in advance). That limits delayed market reactions, not how much traffic went over fiber: if one firm drops to fiber, rivals on working microwave routes still react at about 4&nbsp;ms.</p>
+    </div>
+  </section>
+
+  <section class="wrap deeper" aria-labelledby="deep-h">
+    <div class="section-head">
+      <p class="eyebrow">For the curious</p>
+      <h2 id="deep-h">Go deeper</h2>
+    </div>
+    <div class="deep-grid">
+      <div class="fine">
+        <h3>The fine print</h3>
+        <ul>
+          <li><strong>The formal verdict is “null”.</strong> Code computed it from the frozen thresholds: no pre-set rule for a slowdown (or for a firm no-effect) was met, so the result is inconclusive, which the plan scores as null.</li>
+          <li><strong>Rain minutes have a slightly heavier late tail.</strong> 12.5% of the reaction falls in the fiber zone in storm minutes vs 9.7% on dry days. It is spread thinly from about 6 to 12&nbsp;ms, not a bump at 6.5&nbsp;ms, and storm-day minutes <em>without</em> rain show a heavier tail too (8.4% vs 7.2%, 671 minutes), so part of the gap is likely the storm day itself.</li>
+          <li><strong>One pre-set measure read +10.5 points,</strong> but its baseline window contains a reverse-direction signal (logged before unblinding). On the clean baseline the effect is +1.3 points (p = 0.53).</li>
+          <li><strong>The chart is descriptive and was made after the verdict;</strong> the pre-registered test averages per-minute differences.</li>
+        </ul>
+      </div>
+      <nav class="links" aria-label="Project documents">
+        <h3>Read the work</h3>
+        <ul>
+          <li><a href="https://github.com/abhay-kumar-2501/rain-gauge">Code and data pipeline on GitHub</a></li>
+          <li><a href="https://github.com/abhay-kumar-2501/rain-gauge#the-detailed-write-up">The detailed write-up</a></li>
+          <li><a href="https://github.com/abhay-kumar-2501/rain-gauge#how-i-tested-it">How I tested it</a></li>
+          <li><a href="https://github.com/abhay-kumar-2501/rain-gauge/blob/main/results/killtest_report.md">Kill-test report</a></li>
+          <li><a href="https://github.com/abhay-kumar-2501/rain-gauge/blob/main/results/killtest_review.md">Independent review</a></li>
+          <li><a href="https://github.com/abhay-kumar-2501/rain-gauge/blob/main/results/injection_report.md">How big a slowdown could hide (sensitivity analysis)</a></li>
+          <li><a href="https://github.com/abhay-kumar-2501/rain-gauge/blob/precommit-v1/PRECOMMIT.md">The pre-registration, as frozen</a></li>
+        </ul>
+        <p class="differently"><strong>What I'd do differently:</strong> test the physical prior first. Count the independent microwave routes before buying data; ten redundant paths make a fall-back to fiber implausible. <a href="https://github.com/abhay-kumar-2501/rain-gauge#what-i-would-do-differently">All four lessons</a></p>
+      </nav>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap foot">
+    <p>By <a href="https://abhay-kumar-2501.github.io/">Abhay Kumar</a> · Code, reports and figures under the <a href="https://github.com/abhay-kumar-2501/rain-gauge/blob/main/LICENSE">MIT licence</a></p>
+    <p>Market data: <a href="https://databento.com/">Databento</a> (CME Globex, Nasdaq TotalView-ITCH); raw data is not redistributed. Radar: NOAA MRMS, public <code>noaa-mrms-pds</code> bucket.</p>
+    <p>Last updated <time datetime="2026-12-01">1 December 2026</time></p>
+  </div>
+</footer>
+</body>
+</html>
