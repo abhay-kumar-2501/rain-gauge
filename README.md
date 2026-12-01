@@ -2,6 +2,8 @@
 
 **No. Not by any amount I could detect.**
 
+**Live page:** [abhay-kumar-2501.github.io/rain-gauge](https://abhay-kumar-2501.github.io/rain-gauge/)
+
 <p align="center">
   <img src="results/figures/hero_rain_vs_dry.png" width="100%"
        alt="Two nearly identical curves: how fast prices in New Jersey react to price moves in Chicago, during heavy rain on the route and on matched dry days. Both peak just under 4 milliseconds; neither shows a bump near the 6.5 millisecond fiber delay.">
