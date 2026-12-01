@@ -27,6 +27,7 @@ raw counts: pooling sums counts, so a quiet minute simply contributes little.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -37,7 +38,7 @@ import numpy as np
 
 from pipeline.analysis.data import load_day
 from pipeline.analysis.injection import load_day_counts
-from pipeline.analysis.report_io import provenance, write_json
+from pipeline.analysis.report_io import jsonable, provenance, write_json
 from pipeline.analysis.stats import FloatArray
 from pipeline.cli import StageContext, run_stage
 from pipeline.config import ProjectConfig
@@ -274,6 +275,230 @@ def plot_hero(curves: PooledCurves, w: Windows, png: Path, svg: Path | None = No
     plt.close(fig)
 
 
+# --- public site (site/) ------------------------------------------------------------------
+
+SITE_DECIMALS = 3
+"""Curve values are percent per bin; 3 decimals keeps the JSON small and below plot resolution."""
+
+
+def _window_ms(w: Windows, win: slice, edges: FloatArray) -> list[float]:
+    lo = win.start or 0
+    return [round(float(edges[lo]), 4), round(float(edges[lo] + (win.stop - lo) * w.bin_ms), 4)]
+
+
+def site_curves(
+    curves: PooledCurves, placebo: PooledCurves, w: Windows, cfg: ProjectConfig
+) -> dict[str, Any]:
+    """``site/data/curves.json``: the hero chart's two curves on its x range, plus summary.
+
+    Values are the hero chart's normalised curves in percent per bin. ``injection`` gives
+    the index range (into ``lag_ms``) of the fast window and the shift in bins, so the page
+    can draw the injection model (``pipeline.analysis.injection.inject``, expected mode)
+    on the real dry curve without re-deriving bin edges. ``inject`` moves raw counts, which
+    include the baseline level the curves subtract, so that level is exported too.
+    """
+    from pipeline.analysis.injection import SHIFT_MS, shift_bins
+
+    x = curves.centers_ms
+    keep = np.flatnonzero((x >= X_RANGE_MS[0]) & (x <= X_RANGE_MS[1]))
+    k0, k1 = int(keep[0]), int(keep[-1]) + 1
+    fast_lo, fast_hi = w.fast.start or 0, w.fast.stop
+    shift = shift_bins(cfg, SHIFT_MS)
+    if fast_lo < k0 or fast_hi + shift > k1:
+        raise ValueError("the injection window does not fit inside the exported x range")
+    pct = 100.0
+
+    def curve(counts: FloatArray) -> list[float]:
+        y = normalise(counts, w)[k0:k1] * pct
+        return [round(float(v), SITE_DECIMALS) for v in y]
+
+    def baseline(counts: FloatArray) -> float:
+        # The subtracted baseline level in the curve's units. inject() moves raw counts, so
+        # a page reproducing it on the normalised curve moves f * (y + baseline).
+        c = np.asarray(counts, dtype=np.float64)
+        level = c[w.alt_baseline].mean()
+        mass = (c - level)[w.fast].sum() + (c - level)[w.slow].sum()
+        return round(float(level / mass * pct), 5)
+
+    summ = summarise(curves, w)
+    plac = summarise(placebo, w)
+    return {
+        "description": "Pooled ES->SPY response in the kill test's rain minutes vs the same "
+        "clock minutes on matched dry days (descriptive, post hoc; not a test). Same curves "
+        "as results/figures/hero_rain_vs_dry.png.",
+        "units": f"percent of the {X_RANGE_MS[0]:g}-{X_RANGE_MS[1]:g} ms chart's normalising "
+        f"mass (3.8-9.0 ms) per {curves.bin_ms:g} ms bin",
+        "bin_ms": curves.bin_ms,
+        "lag_ms": [round(float(v), 4) for v in x[k0:k1]],
+        "storm": curve(curves.rain),
+        "dry": curve(curves.dry),
+        "windows": {
+            "fast_ms": _window_ms(w, w.fast, curves.edges_ms),
+            "slow_ms": _window_ms(w, w.slow, curves.edges_ms),
+            "alt_baseline_ms": [float(v) for v in cfg.secondary.alt_baseline_ms],
+            "fiber_ms": FIBER_MS,
+        },
+        "injection": {
+            "source_start": fast_lo - k0,
+            "source_stop": fast_hi - k0,
+            "shift_bins": shift,
+            "shift_ms": SHIFT_MS,
+            "storm_baseline": baseline(curves.rain),
+            "dry_baseline": baseline(curves.dry),
+            "model": "expected-mode injection (pipeline.analysis.injection.inject without rng): "
+            "a fraction f of each raw bin in the fast window moves shift_bins later; on the "
+            "normalised curve y that is f * (y + baseline) per bin",
+        },
+        "summary": {
+            "minutes": curves.minutes,
+            "storm_days": len(curves.pairs),
+            "pairs": [
+                {"storm": p.storm.isoformat(), "dry": p.dry.isoformat(), "minutes": p.used_minutes}
+                for p in curves.pairs
+            ],
+            "storm_slow_share": round(summ["rain"]["slow_window_share"], 4),
+            "dry_slow_share": round(summ["dry"]["slow_window_share"], 4),
+            "storm_peak_bin_ms": summ["rain"]["peak_bin_lower_edge_ms"],
+            "dry_peak_bin_ms": summ["dry"]["peak_bin_lower_edge_ms"],
+        },
+        "storm_day_no_rain": {
+            "minutes": placebo.minutes,
+            "storm_day_slow_share": round(plac["rain"]["slow_window_share"], 4),
+            "dry_slow_share": round(plac["dry"]["slow_window_share"], 4),
+            "note": "storm-day minutes without heavy rain on the path vs the same minutes on "
+            "the matched dry day",
+        },
+        "provenance": provenance(),
+    }
+
+
+def smooth3(y: FloatArray) -> FloatArray:
+    """Centred 3-bin running mean (edges keep their value): thumbnail legibility only."""
+    out: FloatArray = np.array(y, dtype=np.float64, copy=True)
+    out[1:-1] = (y[:-2] + y[1:-1] + y[2:]) / 3
+    return out
+
+
+def plot_og(curves: PooledCurves, w: Windows, png: Path) -> None:
+    """1200 x 630 share card: the question, "No.", and a simplified version of the two curves.
+
+    "Simplified" means a 3-bin (0.15 ms) running mean of the hero chart's curves, no y axis
+    and fewer labels, so the shapes stay legible as a small LinkedIn thumbnail.
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    x = curves.centers_ms
+    keep = (x >= X_RANGE_MS[0]) & (x <= X_RANGE_MS[1])
+    y_rain = smooth3(normalise(curves.rain, w))[keep]
+    y_dry = smooth3(normalise(curves.dry, w))[keep]
+    x = x[keep]
+    top = float(max(np.max(y_rain), np.max(y_dry)))
+    bottom = float(min(np.min(y_rain), np.min(y_dry), 0.0))
+    slow_lo = float(curves.edges_ms[w.slow.start or 0])
+    slow_hi = slow_lo + (w.slow.stop - (w.slow.start or 0)) * curves.bin_ms
+    dry_text = "#9a6500"  # darker orange for text contrast on white
+
+    plt.rcParams.update({"font.family": "DejaVu Sans"})
+    fig = plt.figure(figsize=(12, 6.3), dpi=100, facecolor=BG)
+    fig.text(
+        0.06,
+        0.88,
+        "Does heavy rain slow\nWall Street's fastest\nconnection?",
+        fontsize=36,
+        fontweight="bold",
+        color=INK,
+        ha="left",
+        va="top",
+        linespacing=1.18,
+    )
+    fig.text(
+        0.055,
+        0.355,
+        "No.",
+        fontsize=120,
+        fontweight="bold",
+        color=RAIN_COLOR,
+        ha="left",
+        va="center",
+    )
+    fig.text(
+        0.062,
+        0.135,
+        "Not by any amount I could detect.",
+        fontsize=24,
+        color=INK,
+        ha="left",
+        va="center",
+    )
+    fig.text(
+        0.062,
+        0.06,
+        f"Real exchange data: {curves.minutes} storm minutes, summer 2025",
+        fontsize=15,
+        color=MUTED,
+        ha="left",
+        va="center",
+    )
+
+    ax = fig.add_axes((0.60, 0.20, 0.36, 0.58), facecolor=BG)
+    ax.axvspan(slow_lo, slow_hi, color=FIBER_FILL, alpha=0.16, lw=0, zorder=0)
+    ax.axvline(FIBER_MS, color=FIBER_FILL, lw=2, ls=(0, (4, 3)), zorder=1)
+    ax.plot(x, y_dry, color=DRY_COLOR, lw=5, zorder=2, solid_capstyle="round")
+    ax.plot(x, y_rain, color=RAIN_COLOR, lw=3, ls=(0, (3, 1.4)), zorder=3)
+    ax.set_xlim(*X_RANGE_MS)
+    ax.set_ylim(bottom - 0.04 * top, 1.1 * top)
+    ax.set_yticks([])
+    ax.set_xticks([2, 4, 6.5, 9, 12], ["2", "4", "6.5", "9", "12"])
+    ax.set_xlabel("milliseconds", fontsize=15, color=MUTED, labelpad=4)
+    ax.tick_params(labelsize=16, colors=MUTED, length=0, pad=6)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(MUTED)
+    ax.text(4.5, 0.97 * top, "Storm", color=RAIN_COLOR, fontsize=20, fontweight="bold", va="center")
+    ax.text(
+        4.5, 0.82 * top, "Dry days", color=dry_text, fontsize=20, fontweight="bold", va="center"
+    )
+    ax.text(
+        (slow_lo + slow_hi) / 2,
+        0.48 * top,
+        "fiber\nzone:\nno bump",
+        color=INK,
+        fontsize=18,
+        ha="center",
+        va="center",
+        linespacing=1.2,
+    )
+    fig.text(
+        0.60,
+        0.86,
+        "Signal delay, Chicago to New Jersey",
+        fontsize=17,
+        color=INK,
+        ha="left",
+        va="center",
+    )
+
+    png.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(png, dpi=100, facecolor=BG, metadata={"Software": None})
+    plt.close(fig)
+
+
+def write_compact_json(path: Path, document: Any) -> None:
+    """Minified JSON for the site (a few kB instead of one value per line)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(jsonable(document), separators=(",", ":"), allow_nan=False)
+    path.write_text(text + "\n", encoding="utf-8")
+
+
+def site_paths(paths: Paths) -> tuple[Path, Path]:
+    """``site/data/curves.json`` and the ``site/og.png`` share card."""
+    d = paths.public_site_dir
+    return d / "data" / "curves.json", d / "og.png"
+
+
 def output_paths(paths: Paths) -> tuple[Path, Path, Path]:
     """PNG, SVG and JSON sidecar of the hero figure."""
     d = paths.figures_dir
@@ -314,7 +539,10 @@ def run(ctx: StageContext) -> None:
             "provenance": provenance(),
         },
     )
-    ctx.log.info("wrote %s, %s, %s", png, svg, js)
+    site_json, og = site_paths(ctx.paths)
+    write_compact_json(site_json, site_curves(curves, placebo, w, cfg))
+    plot_og(curves, w, og)
+    ctx.log.info("wrote %s, %s, %s, %s, %s", png, svg, js, site_json, og)
 
 
 if __name__ == "__main__":

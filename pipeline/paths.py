@@ -154,6 +154,11 @@ class Paths:
 
     # --- site ---------------------------------------------------------------------
     @property
+    def public_site_dir(self) -> Path:
+        """``site/``: the static one-page site served by GitHub Pages."""
+        return self.root / "site"
+
+    @property
     def site_data_dir(self) -> Path:
         """``site/static/data/``: P9 output and the only data the site reads."""
         return self.root / "site" / "static" / "data"
