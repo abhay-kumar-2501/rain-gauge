@@ -198,6 +198,27 @@ These fill open questions in the PRD; they do not change it.
 - **2026-12-01, before any market-data purchase:** spend ceiling raised from $25 to $50 by
   Abhay. Budget only; no threshold, definition or sample rule changed.
 
+### Pre-unblinding note (2026-12-01T12:52Z)
+
+Pre-unblinding note (2026-12-01, written after Gate 0 on dry day 2025-06-02 and before
+any storm-day data was bought). It changes no definition, threshold or sample.
+
+- On the clear day the primary baseline window (−5 to 0 ms) contains the reverse SPY→ES
+  mode at −3.975 ms: the baseline level is about 398 counts per bin, against about 6 on
+  the −3.4 to −0.6 ms window. This biases clear-day `slow_share` by about −11 percentage
+  points (−0.050 with the primary baseline, +0.061 with the alternative).
+- That reverse mode travels the same microwave route, so rain may move it out of the
+  window: the primary statistic's baseline can itself respond to rain. The direction of
+  that effect is not established.
+- The pre-registered alternative-baseline secondary (a) is therefore the key robustness
+  check. The verdict stays as pre-registered; any disagreement between the primary and
+  alternative-baseline verdicts goes to Abhay at G1.
+- Gate 0 observations: the fast mode is bimodal (aggressive-trade responses peak at about
+  3.975 ms, BBO responses at 4.225 ms), and the clear-day fiber window (5.5-9.0 ms) is
+  nearly empty.
+- Dry day 2025-06-12 falls in the ES June roll week. It is kept as selected by the
+  pre-registered rule and flagged.
+
 ## Machine-readable thresholds
 
 <!-- precommit:yaml (parsed by tests/test_precommit.py; keep in sync with config/project.yaml) -->
