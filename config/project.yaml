@@ -11,10 +11,10 @@ datasets:
   equities: {dataset: XNAS.ITCH, schema: mbp-1, stype_in: raw_symbol, symbols: [SPY]}
 budget_usd_ceiling: 25          # USD, approved by Abhay; hard cap on the cumulative spend ledger
 dates:
-  killtest_storm: []            # filled by the radar rule, not by hand (top 3, rank order)
-  killtest_dry: []              # matched dry day per storm day, same order
-  extended_storm: []            # added: ranks 4..K for the extended sample (never the verdict)
-  extended_dry: []              # added
+  killtest_storm: [2025-06-30, 2025-07-25, 2025-06-26]  # filled by the radar rule, not by hand (top 3, rank order)
+  killtest_dry: [2025-06-02, 2025-07-18, 2025-06-12]  # matched dry day per storm day, same order
+  extended_storm: [2025-07-16, 2025-07-14, 2025-08-13]  # added: ranks 4..K for the extended sample (never the verdict)
+  extended_dry: [2025-07-02, 2025-07-21, 2025-08-27]  # added
   heldout_months: []            # chosen before any analysis
 session: {tz: America/New_York, open: "09:30", close: "16:00", trim_minutes: 5}
 histogram: {lag_min_ms: -5, lag_max_ms: 15, bin_us: 50, baseline_ms: [-5, 0]}
