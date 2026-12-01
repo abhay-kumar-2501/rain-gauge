@@ -10,13 +10,15 @@
 UV    ?= uv
 PY    := $(UV) run python -m
 DATES ?= --all
+SCAN_ARGS ?=
 
 .DEFAULT_GOAL := help
 .PHONY: help setup lint format typecheck test check \
-        market market-price weather features pipeline gate0 killtest analysis export all site
+        market market-price weather weather-stream storm-scan features pipeline \
+        gate0 killtest analysis export all site
 
 help: ## List targets
-	@grep -E '^[a-z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
 
 # --- development -----------------------------------------------------------------------
 
@@ -53,6 +55,13 @@ weather: ## P3 radar ingest, P4 geometry, P5 path rain
 	$(PY) pipeline.ingest_mrms $(DATES)
 	$(PY) pipeline.geometry --all
 	$(PY) pipeline.path_rain $(DATES)
+
+weather-stream: ## P4 + P5 straight from the bucket (no raw radar on disk)
+	$(PY) pipeline.geometry --all
+	$(PY) pipeline.path_rain --stream $(DATES)
+
+storm-scan: ## T02 radar scan of a summer; add SCAN_ARGS="--write-config" to set dates
+	$(PY) pipeline.storm_scan --all $(SCAN_ARGS)
 
 features: ## P7 features and join (needs market + weather)
 	$(PY) pipeline.features $(DATES)
