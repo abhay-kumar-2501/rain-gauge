@@ -179,7 +179,7 @@ These fill open questions in the PRD; they do not change it.
   masked before any maximum.
 - **Cost guard:** every request is priced with `metadata.get_cost` first, **and** a
   cumulative on-disk spend ledger (`manifests/spend_ledger.csv`) is hard-capped at
-  `budget_usd_ceiling` (**$25**). Spend is recorded before the response is parsed, and a
+  `budget_usd_ceiling` (**$50**) (raised from $25 by the 2026-12-01 amendment below). Spend is recorded before the response is parsed, and a
   cached date is never requested again.
 - **Purchase order:** one dry day of ES and SPY first; Gate 0 runs on it before any storm
   day is bought.
@@ -192,6 +192,11 @@ These fill open questions in the PRD; they do not change it.
 - Databento's XNAS.ITCH history starts on 2018-05-01 (from research; [VERIFY] with the
   free `metadata.get_dataset_range`). A 2011-2012 run therefore cannot use Databento for
   the New Jersey leg and needs another source.
+
+## Amendments
+
+- **2026-12-01, before any market-data purchase:** spend ceiling raised from $25 to $50 by
+  Abhay. Budget only; no threshold, definition or sample rule changed.
 
 ## Machine-readable thresholds
 
@@ -233,7 +238,7 @@ secondary:
   K_min: 3
   leading_edge_bin_us: 5
   sensitivity_buffer_km: 25
-budget_usd_ceiling: 25
+budget_usd_ceiling: 50
 ```
 
 This file and these thresholds are committed before any storm-day data pull.
