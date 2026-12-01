@@ -21,6 +21,7 @@ from pipeline.contracts import (
     RESPONSE_KINDS,
     TRIGGER_KINDS,
     WEATHER,
+    WEATHER_SENSITIVITY_COLUMNS,
     WEATHER_TIER2_COLUMNS,
     Check,
     ContractError,
@@ -105,7 +106,7 @@ def _weather(**overrides: list[Any]) -> pl.DataFrame:
         "hail_or_brightband": [False, False, True][:n],
         "rain_secondary": [False, True, True][:n],
     }
-    cols |= {c: [None] * n for c in WEATHER_TIER2_COLUMNS}
+    cols |= {c: [None] * n for c in WEATHER_TIER2_COLUMNS + WEATHER_SENSITIVITY_COLUMNS}
     cols |= overrides
     return pl.DataFrame(cols, schema=WEATHER.schema)
 
@@ -129,6 +130,7 @@ def test_weather_tier2_filled_is_valid() -> None:
     ("overrides", "match"),
     [
         ({"L50": [0.0, 25.0, 4.0]}, "L50 <= L25"),
+        ({"L25_wide": [0.0, 5.0, None], "L50_wide": [0.0, 9.0, None]}, "L50_wide <= L25_wide"),
         ({"Rmax_path": [-1.0, 60.0, 55.0]}, "Rmax_path >= 0"),
         ({"frac_networks_impaired": [0.0, 1.5, None]}, r"frac_networks_impaired in \[0, 1\]"),
         ({"minute_utc": [T0, T0, T0 + timedelta(minutes=1)]}, "duplicate"),

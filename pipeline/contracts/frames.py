@@ -205,6 +205,10 @@ WEATHER_TIER2_COLUMNS: tuple[str, ...] = (
 )
 """Columns that stay null until tier-2 tower chains exist."""
 
+WEATHER_SENSITIVITY_COLUMNS: tuple[str, ...] = ("L25_wide", "L50_wide")
+"""Pre-registered geometry-sensitivity labels on the ``corridor.sensitivity_buffer_km``
+swath; secondary only, nullable until produced."""
+
 WEATHER = FrameContract(
     name="weather",
     schema=pl.Schema(
@@ -217,6 +221,9 @@ WEATHER = FrameContract(
             "precip_type": PRECIP_TYPE_DTYPE,  # dominant PrecipFlag class on the path
             "hail_or_brightband": pl.Boolean(),  # radar likely overestimates rain
             "rain_secondary": pl.Boolean(),  # L25 > 10 km
+            # sensitivity: same labels on the wider corridor buffer
+            "L25_wide": pl.Float64(),
+            "L50_wide": pl.Float64(),
             # tier 2: tower chains (null until built)
             "A_worst": pl.Float64(),  # dB, largest per-hop attenuation on any chain
             "n_hops_out": pl.Int32(),  # hops with A_h > outage_db
@@ -225,11 +232,14 @@ WEATHER = FrameContract(
         }
     ),
     key=("minute_utc",),
-    nullable=frozenset(WEATHER_TIER2_COLUMNS),
+    nullable=frozenset(WEATHER_TIER2_COLUMNS + WEATHER_SENSITIVITY_COLUMNS),
     checks=(
         _ON_MINUTE,
-        *_non_negative(["Rmax_path", "L25", "L50", "A_worst", "n_hops_out"]),
+        *_non_negative(
+            ["Rmax_path", "L25", "L50", "A_worst", "n_hops_out", "L25_wide", "L50_wide"]
+        ),
         Check("L50 <= L25", pl.col("L50") <= pl.col("L25")),
+        Check("L50_wide <= L25_wide", pl.col("L50_wide") <= pl.col("L25_wide")),
         Check(
             "frac_networks_impaired in [0, 1]",
             pl.col("frac_networks_impaired").is_between(0, 1),
@@ -280,6 +290,7 @@ def histogram_contract(n_bins: int) -> FrameContract:
 
 INTERVAL_FEATURES: tuple[str, ...] = (
     "slow_share",
+    "slow_share_altbase",
     "t05",
     "t50",
     "t95",
@@ -349,9 +360,11 @@ FEATURES = FrameContract(
   ``features.min_triggers_per_min`` and the trailing exponentially weighted window of
   ``features.fallback_window_min`` minutes was used instead.
 * ``slow_share``: baseline-subtracted response mass in ``slow_window_ms`` divided by mass
-  in ``share_window_ms`` (primary outcome). ``t05``/``t50``/``t95``: ms by which 5/50/95%
-  of the 0-15 ms response has arrived. ``peak_loc`` (ms), ``peak_height``, ``fwhm`` (ms):
-  fast mode. ``fast_count``/``slow_count``: absolute response mass in each window.
+  in ``share_window_ms`` (primary outcome). ``slow_share_altbase``: the same with the
+  pre-registered ``secondary.alt_baseline_ms`` baseline (secondary only).
+  ``t05``/``t50``/``t95``: ms by which 5/50/95% of the 0-15 ms response has arrived.
+  ``peak_loc`` (ms), ``peak_height``, ``fwhm`` (ms): fast mode.
+  ``fast_count``/``slow_count``: absolute response mass in each window.
   ``early_mass``: response mass before the fast window. Null when undefined.
 * ``realized_vol``: realized volatility of the trigger instrument in the minute, for
   matched controls; definition owned by the market lane.

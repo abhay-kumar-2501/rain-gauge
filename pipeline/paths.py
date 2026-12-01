@@ -122,6 +122,11 @@ class Paths:
         """``manifests/``: Databento job IDs, MRMS keys and file hashes."""
         return self.root / "manifests"
 
+    @property
+    def spend_ledger(self) -> Path:
+        """``manifests/spend_ledger.csv``: cumulative Databento spend, capped by the cost guard."""
+        return self.manifests_dir / "spend_ledger.csv"
+
     # --- site ---------------------------------------------------------------------
     @property
     def site_data_dir(self) -> Path:
