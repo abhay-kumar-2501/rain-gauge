@@ -87,7 +87,8 @@ warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers", "--strict-config"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "-m", "not slow"]
+markers = ["slow: long-running statistical checks; run with `uv run pytest -m slow`"]
 xfail_strict = true
 filterwarnings = ["error"]
 
