@@ -15,7 +15,7 @@ SCAN_ARGS ?=
 .DEFAULT_GOAL := help
 .PHONY: help setup lint format typecheck test check \
         market market-price weather weather-stream storm-scan features pipeline \
-        gate0 killtest analysis export all site
+        gate0 killtest injection analysis export all site
 
 help: ## List targets
 	@grep -E '^[a-z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -73,6 +73,9 @@ gate0: ## Gate 0 report on the clear day
 
 killtest: pipeline gate0 ## P1-P7, Gate 0, then the kill test (writes verdict and outcome)
 	$(PY) pipeline.analysis.killtest --all --write-outcome
+
+injection: ## Post-hoc signal-injection sensitivity analysis of the kill test (never changes the verdict)
+	$(PY) pipeline.analysis.injection --all
 
 analysis: ## P8: matched controls, placebos, dose-response, model
 	$(PY) pipeline.analysis.matched --all
