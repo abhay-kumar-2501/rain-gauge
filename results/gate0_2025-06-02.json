@@ -1,0 +1,92 @@
+{
+  "date": "2025-06-02",
+  "pair": "es_spy",
+  "status": "pass",
+  "passed": true,
+  "review": false,
+  "reason": "forward mode at 4.225 ms lies in [3.9, 4.6] ms",
+  "criterion_ms": [
+    3.9,
+    4.6
+  ],
+  "review_margin_us": 200,
+  "n_minutes": 372,
+  "n_triggers": 249533,
+  "exclusions_applied": true,
+  "n_excluded_minutes": 8,
+  "mode_loc_ms": 4.225,
+  "mode_height": 22320.55,
+  "fwhm_ms": 0.5091486239567233,
+  "rise_10_90_ms": 0.30125333003023513,
+  "baseline_level": 382.45,
+  "baseline_sd": 783.4048113745846,
+  "alt_baseline_sd": 99.27220220117073,
+  "peak_to_baseline_sd": 28.491719320482243,
+  "peak_to_alt_baseline_sd": 224.84189435798342,
+  "mode_window_local_max_ms": 4.225,
+  "reverse_mode_loc_ms": -3.9749999999999996,
+  "reverse_mode_height": 4040.55,
+  "clock_offset_ms": 0.125,
+  "early_mass": -49377.599999999984,
+  "early_mass_sd": 6460.121569828984,
+  "pooled_slow_share": -0.05012701433584622,
+  "zero_lag_signal": -791.9,
+  "sanity_checks": [
+    {
+      "check": "forward_mode",
+      "expect": "3.95-4.25 ms, positive",
+      "value": 4.225,
+      "ok": true
+    },
+    {
+      "check": "leading_edge_rise_10_90",
+      "expect": "<= 150 us",
+      "value": 0.30125333003023513,
+      "ok": false
+    },
+    {
+      "check": "fwhm",
+      "expect": "< 0.3 ms",
+      "value": 0.5091486239567233,
+      "ok": false
+    },
+    {
+      "check": "peak_to_baseline_sd",
+      "expect": "> 10.0",
+      "value": 28.491719320482243,
+      "ok": true
+    },
+    {
+      "check": "early_mass_0.5_3.9ms",
+      "expect": "|mass| <= 2.0 SD",
+      "value": -7.6434474903089376,
+      "ok": false
+    },
+    {
+      "check": "reverse_mode",
+      "expect": "-4.0 +/- 0.2 ms",
+      "value": -3.9749999999999996,
+      "ok": true
+    },
+    {
+      "check": "clock_offset",
+      "expect": "|delta| < 100 us",
+      "value": 0.125,
+      "ok": false
+    },
+    {
+      "check": "clear_day_slow_share",
+      "expect": "0.2-0.5",
+      "value": -0.05012701433584622,
+      "ok": false
+    },
+    {
+      "check": "control_es_nq",
+      "expect": "ES->NQ histogram available",
+      "value": null,
+      "ok": null
+    }
+  ],
+  "sanity_note": "Premortem clear-day targets (strategy/03, section 2); informational, they do not change pass/fail.",
+  "figure": "results/figures/gate0_2025-06-02.png"
+}
