@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "pipeline_commit": "0123abc",
+  "traces": [
+    {
+      "storm_id": "2024-07-10",
+      "kind": "storm",
+      "date": "2024-07-10",
+      "start_utc": "2024-07-10T17:00:00Z",
+      "step_s": 60,
+      "slow_share": [
+        0.1,
+        0.2,
+        null
+      ],
+      "rain_on_path": [
+        0.0,
+        62.0,
+        40.0
+      ],
+      "effect": {
+        "value": 4.1,
+        "interval": [
+          1.2,
+          7.0
+        ],
+        "n": 90,
+        "unit": "pp"
+      }
+    }
+  ]
+}

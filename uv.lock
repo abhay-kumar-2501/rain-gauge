@@ -2274,6 +2274,7 @@ source = { editable = "." }
 dependencies = [
     { name = "boto3" },
     { name = "databento" },
+    { name = "jsonschema" },
     { name = "numba" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -2289,7 +2290,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "hypothesis" },
-    { name = "jsonschema" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -2302,6 +2302,7 @@ dev = [
 requires-dist = [
     { name = "boto3", specifier = ">=1.44.16" },
     { name = "databento", specifier = ">=0.91.0" },
+    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "numba", specifier = ">=0.68.1" },
     { name = "numpy", specifier = ">=2.4.6" },
     { name = "polars", specifier = ">=2.2.0" },
@@ -2315,7 +2316,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "hypothesis", specifier = ">=6.170.27" },
-    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },

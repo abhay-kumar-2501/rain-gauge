@@ -4,7 +4,8 @@ Import from here, not from the submodules:
 
 * table contracts (polars): :data:`EVENTS` (P2), :data:`WEATHER` (P5),
   :func:`histogram_contract` (P6), :data:`FEATURES` (P7);
-* vocabularies: :class:`Pair`, :class:`EventKind`, :class:`PrecipType`.
+* vocabularies: :class:`Pair`, :class:`EventKind`, :class:`PrecipType`;
+* site artifacts (JSON Schema): :class:`SiteArtifact`, :func:`validate_artifact`.
 """
 
 from pipeline.contracts.frames import (
@@ -31,6 +32,12 @@ from pipeline.contracts.frames import (
     drop_excluded,
     histogram_contract,
 )
+from pipeline.contracts.site import (
+    SITE_SCHEMA_VERSION,
+    SiteArtifact,
+    load_schema,
+    validate_artifact,
+)
 
 __all__ = [
     "EVENTS",
@@ -43,6 +50,7 @@ __all__ = [
     "PRECIP_TYPE_DTYPE",
     "REQUIRED_PAIRS",
     "RESPONSE_KINDS",
+    "SITE_SCHEMA_VERSION",
     "TRIGGER_KINDS",
     "UTC_NS",
     "WEATHER",
@@ -53,6 +61,9 @@ __all__ = [
     "FrameContract",
     "Pair",
     "PrecipType",
+    "SiteArtifact",
     "drop_excluded",
     "histogram_contract",
+    "load_schema",
+    "validate_artifact",
 ]

@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/abhay-kumar-2501/rain-gauge/schemas/site/links.schema.json",
+  "title": "Per-link rain",
+  "description": "storms/<id>/links.json: per radar frame, per hop rain rate, attenuation and link state. Frame arrays are parallel to `hops` (same length and order).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "pipeline_commit",
+    "storm_id",
+    "fade_margin_db",
+    "hops",
+    "frames"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schemaVersion"
+    },
+    "pipeline_commit": {
+      "$ref": "#/$defs/commit",
+      "description": "Commit of the pipeline that wrote this file."
+    },
+    "storm_id": {
+      "$ref": "#/$defs/storm_id"
+    },
+    "fade_margin_db": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Outage threshold used for `up` (config weather.outage_db)."
+    },
+    "hops": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "network",
+          "band_ghz",
+          "length_km"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "network": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Anonymous network label (e.g. N1); never a licensee or firm name."
+          },
+          "band_ghz": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "length_km": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    },
+    "frames": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "t_utc",
+          "rain_mm_h",
+          "attenuation_db",
+          "up"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "t_utc": {
+            "$ref": "#/$defs/utc"
+          },
+          "rain_mm_h": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "attenuation_db": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "up": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "commit": {
+      "description": "Git commit hash (7-40 lowercase hex).",
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}$"
+    },
+    "schemaVersion": {
+      "description": "Site schema version; the site build rejects any other value.",
+      "const": 1
+    },
+    "storm_id": {
+      "description": "URL-safe storm id used in ?storm= and storms/<id>/.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "utc": {
+      "description": "UTC timestamp, second precision, e.g. 2024-07-10T18:32:00Z.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    }
+  }
+}
