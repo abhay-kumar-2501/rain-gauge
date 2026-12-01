@@ -243,7 +243,7 @@ changes the verdict, and recommended accepting the null
 ## What I would do differently
 
 1. **Test the physical prior first.** Count the independent microwave routes and their
-   frequencies before buying data. Ten redundant paths make fiber fallback implausible.
+   frequencies before buying data. With at least nine of them (2020 count), fiber fallback was always unlikely.
 2. **Put the outcome on the microwave edge.** Measure the 3.93–3.98 ms edge and the
    shape of the fast mode, where a partial outage would show, rather than mass at fiber lags.
 3. **Use a clean baseline.** Choose a baseline window that cannot contain the reverse mode.
