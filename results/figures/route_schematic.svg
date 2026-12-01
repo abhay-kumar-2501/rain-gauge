@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" width="900" height="340" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Schematic: Chicago to New Jersey routes</title>
+  <desc id="d">Schematic, not a map. Several microwave tower routes (about 4 ms) and one fiber route (about 6.5 ms) link Chicago to New Jersey over about 1,181 km. A storm cell 10 to 30 km across, drawn to scale along the route, covers a short stretch of one microwave route.</desc>
+  <rect width="900" height="340" fill="#ffffff"/>
+  <text x="450" y="32" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a1a">One storm covers a small piece of one route</text>
+  <text x="450" y="56" text-anchor="middle" font-size="14" fill="#555555">Schematic, not a map. Storm drawn to scale; five lines stand for at least nine networks (2020 count).</text>
+
+  <!-- endpoints: x 80 to 820 = 740 px for 1,181 km (0.627 px per km) -->
+  <g fill="#1a1a1a">
+    <circle cx="80" cy="170" r="9"/>
+    <circle cx="820" cy="170" r="9"/>
+  </g>
+  <text x="80" y="300" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">Chicago</text>
+  <text x="80" y="320" text-anchor="middle" font-size="13" fill="#555555">futures exchange</text>
+  <text x="820" y="300" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">New Jersey</text>
+  <text x="820" y="320" text-anchor="middle" font-size="13" fill="#555555">stock exchange</text>
+  <line x1="80" y1="180" x2="80" y2="282" stroke="#bbbbbb" stroke-width="1"/>
+  <line x1="820" y1="180" x2="820" y2="282" stroke="#bbbbbb" stroke-width="1"/>
+
+  <!-- microwave routes -->
+  <g fill="none" stroke="#0072B2" stroke-width="2.4" stroke-dasharray="10 5">
+    <path d="M80 170 C 250 92, 650 92, 820 170"/>
+    <path d="M80 170 C 250 112, 650 112, 820 170"/>
+    <path d="M80 170 C 250 132, 650 132, 820 170"/>
+    <path d="M80 170 C 250 152, 650 152, 820 170"/>
+    <path d="M80 170 L 820 170"/>
+  </g>
+  <text x="450" y="84" text-anchor="middle" font-size="16" font-weight="bold" fill="#0072B2">Microwave tower routes: about 4 ms</text>
+
+  <!-- fiber route -->
+  <path d="M80 170 C 200 250, 330 225, 450 248 S 700 260, 820 170" fill="none" stroke="#7a7a7a" stroke-width="3"/>
+  <text x="450" y="276" text-anchor="middle" font-size="16" font-weight="bold" fill="#555555">Fiber cable: about 6.5 ms</text>
+
+  <!-- storm cell on one route: 30 km = 19 px -->
+  <g transform="translate(535 142.6)">
+    <ellipse cx="0" cy="0" rx="9.5" ry="9" fill="#56B4E9" fill-opacity="0.85" stroke="#1a1a1a" stroke-width="1"/>
+    <g stroke="#56B4E9" stroke-width="1.6">
+      <line x1="-6" y1="11" x2="-8" y2="18"/>
+      <line x1="0" y1="11" x2="-2" y2="18"/>
+      <line x1="6" y1="11" x2="4" y2="18"/>
+    </g>
+  </g>
+  <line x1="541" y1="134" x2="600" y2="106" stroke="#1a1a1a" stroke-width="1"/>
+  <text x="604" y="102" font-size="14" fill="#1a1a1a">storm cell, 10 to 30 km across</text>
+  <text x="604" y="119" font-size="14" fill="#555555">route: 1,181 km</text>
+</svg>
