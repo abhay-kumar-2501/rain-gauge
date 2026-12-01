@@ -15,7 +15,7 @@ SCAN_ARGS ?=
 .DEFAULT_GOAL := help
 .PHONY: help setup lint format typecheck test check \
         market market-price weather weather-stream storm-scan features pipeline \
-        gate0 killtest injection analysis export all site
+        gate0 killtest injection all
 
 help: ## List targets
 	@grep -E '^[a-z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -77,19 +77,4 @@ killtest: pipeline gate0 ## P1-P7, Gate 0, then the kill test (writes verdict an
 injection: ## Post-hoc signal-injection sensitivity analysis of the kill test (never changes the verdict)
 	$(PY) pipeline.analysis.injection --all
 
-analysis: ## P8: matched controls, placebos, dose-response, model
-	$(PY) pipeline.analysis.matched --all
-	$(PY) pipeline.analysis.placebo --all
-	$(PY) pipeline.analysis.dose --all
-	$(PY) pipeline.analysis.model --all
-
-export: ## P9: write site/static/data/
-	$(PY) pipeline.export_site --all
-
-all: killtest analysis export ## Raw data to site artifacts in one command (FR-11)
-
-# --- site ----------------------------------------------------------------------------------
-
-site: ## Build the static site (once site/package.json exists)
-	@if [ -f site/package.json ]; then cd site && npm ci && npm run build; \
-	else echo "site/ not scaffolded yet; nothing to build"; fi
+all: killtest injection ## Raw data to the kill test and its sensitivity analysis in one command

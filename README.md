@@ -108,7 +108,7 @@ another is −0.3 pp, and on the clean baseline the effect is +1.3 pp.
 This section was written after the verdict and changes nothing pre-registered
 ([`results/injection_report.md`](results/injection_report.md)).
 
-I injected a synthetic fallback into the real data: in each storm-day minute, a fraction
+I injected a synthetic fallback into the real data: in each rain minute of the storm days, a fraction
 *f* of the signed responses in the 3.8–5.5 ms window is moved 2.5 ms later, into the fiber
 window, with binomial rerouting noise. I then ran the pre-registered estimator and
 permutation test on 1,000 placebo labellings per *f* (rotations of each day's real rain
