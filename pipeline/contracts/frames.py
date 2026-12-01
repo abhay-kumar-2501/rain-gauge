@@ -366,8 +366,9 @@ FEATURES = FrameContract(
   ``peak_loc`` (ms), ``peak_height``, ``fwhm`` (ms): fast mode.
   ``fast_count``/``slow_count``: absolute response mass in each window.
   ``early_mass``: response mass before the fast window. Null when undefined.
-* ``realized_vol``: realized volatility of the trigger instrument in the minute, for
-  matched controls; definition owned by the market lane.
+* ``realized_vol``: sqrt of the sum of squared ``matching.rv_sample_seconds`` log changes
+  of the trigger instrument's top-of-book mid within the minute (PRECOMMIT.md), for
+  matched-control terciles. Prices stay inside the pipeline.
 * ``excluded``/``exclusion_kind``: minute falls in ``config/exclusions.csv``. Analysis
   must call :func:`drop_excluded` first.
 * ``session_date``: the minute's date in ``session.tz``.

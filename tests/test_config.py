@@ -144,6 +144,11 @@ def _set(data: dict[str, Any], dotted: str, value: object) -> dict[str, Any]:
         ("secondary.K_min", 7, "K_min must not exceed"),
         ("secondary.K_min", 1, "below killtest.go.min_days_same_sign"),
         ("dates.extended_storm", ["2024-07-10"] * 2, "unique"),
+        ("killtest.weak_go.p", 0.001, "weak_go.p must not be stricter"),
+        ("killtest.weak_go.dose_label", "Rmax_path", "dose_label"),
+        ("killtest.weak_go.dose_quantile", 1.0, "dose_quantile"),
+        ("killtest.nogo_interval.level", 95, "level"),
+        ("matching.rv_sample_seconds", 0, "rv_sample_seconds"),
     ],
 )
 def test_invalid_configs_rejected(

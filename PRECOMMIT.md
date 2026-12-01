@@ -74,6 +74,11 @@ same realized-volatility tercile. In the day-1 kill test the dry days available 
 matched dry days from the selection rule, so a storm day's rain minutes are compared
 with the same minutes of day on its matched dry day.
 
+**Realized volatility** (for the terciles): per minute, the square root of the sum of
+squared **1-second** log changes of the ES front-month top-of-book mid within that
+minute. Terciles are computed over all analysis minutes of the days in the sample.
+Prices are used only inside the pipeline to compute this number and are never exported.
+
 ## Kill-test statistic and significance
 
 - **Effect:** mean over rain minutes minus mean over matched dry minutes, for `slow_share`
@@ -96,8 +101,33 @@ The verdict is computed by code from these thresholds, never typed by hand (FR-1
 | Weak go | Effect only at storm-onset windows or in the highest dose bin | Partial story (`outcome: partial`); detection kept, no minute-level inversion claim |
 | No-go | Change in `t50` under 0.1 ms and `slow_share` change under 3 points, with a bootstrap interval excluding the go thresholds | Null story (`outcome: "null"`) with an upper bound, plus the 2011-2012 demonstration |
 
-A result between weak go and no-go is treated as the weaker verdict unless Abhay signs
-off otherwise at gate G1.
+### How the verdict is computed
+
+Decision order: **Gate 0 → Go → Weak go → No-go → inconclusive.** The first rule that
+holds decides; "effect" always means the pooled ES→SPY effect over the top 3 storm days
+(rain minutes minus matched dry minutes), and "control ratio" means |ES→NQ effect| ÷
+|ES→SPY effect| for the same outcome.
+
+1. **Gate 0** as above. A fail stops the project (subject to the review in item (g)).
+2. **Go** exactly as in the table.
+3. **Weak go** (operationalisation of the PRD's qualitative rule, subject to Abhay's
+   sign-off at G1). Go fails and, in either subset below, the pooled effect reaches the
+   go magnitude (`slow_share` ≥ 10 pp or `t50` ≥ 0.3 ms) with permutation p < **0.05**
+   and control ratio < **0.25**:
+   - (i) **storm-onset windows:** the first **15 minutes** after each rain episode begins
+     on a storm day, where an episode is a run of rain minutes with gaps of at most
+     **5 minutes**;
+   - (ii) **highest dose bin:** rain minutes in the top tercile (quantile ≥ **0.6667**)
+     of `L50`. Once tier 2 exists the same subset by `A_worst` is reported; it does not
+     change the day-1 verdict.
+4. **No-go:** the pooled effect is under 3 pp for `slow_share` and under 0.1 ms for `t50`
+   (absolute values), and the bootstrap interval excludes the go thresholds: the upper
+   bound of the interval is below +10 pp for `slow_share` **and** below +0.3 ms for `t50`.
+   The interval is the **95%** percentile interval from a moving-block bootstrap of
+   minutes within each storm/dry day pair, with **15-minute** blocks, rain and matched dry
+   minutes resampled jointly, **2,000** resamples, seed `seeds.bootstrap`.
+5. **Inconclusive:** none of the above holds. It is treated as the weaker verdict
+   (`outcome: "null"`) and flagged for Abhay at G1.
 
 ## Pre-registered secondary and robustness analyses (reported alongside, do not change the verdict)
 
@@ -182,11 +212,19 @@ storm_selection:
   l50_km_threshold: 10
   min_storm_minutes: 30
   fallback_l25_km_threshold: 10
-matching: {dry_days: 5, within_weeks: 3, vol_terciles: true}
+matching: {dry_days: 5, within_weeks: 3, vol_terciles: true, rv_sample_seconds: 1}
 killtest:
   permutations: 5000
   go: {slow_share_pp: 10, t50_ms: 0.3, min_days_same_sign: 2, p: 0.01, control_ratio_max: 0.25}
   nogo: {slow_share_pp: 3, t50_ms: 0.1}
+  nogo_interval: {level: 0.95, block_minutes: 15, resamples: 2000}
+  weak_go:
+    onset_minutes: 15
+    episode_gap_minutes: 5
+    dose_label: L50
+    dose_quantile: 0.6667
+    p: 0.05
+    control_ratio_max: 0.25
 seeds: {bootstrap: 0, permutation: 0}
 # Secondary analyses: reported alongside, never change the verdict.
 secondary:

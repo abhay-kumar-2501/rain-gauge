@@ -30,11 +30,19 @@ weather:
   l50_km_threshold: 10
   l25_km_threshold: 10          # added: rain_secondary (PRD) and the storm-rule fallback
   min_storm_minutes: 30
-matching: {dry_days: 5, within_weeks: 3, vol_terciles: true}
+matching: {dry_days: 5, within_weeks: 3, vol_terciles: true, rv_sample_seconds: 1}  # rv_sample_seconds added
 killtest:
   permutations: 5000
   go: {slow_share_pp: 10, t50_ms: 0.3, min_days_same_sign: 2, p: 0.01, control_ratio_max: 0.25}
   nogo: {slow_share_pp: 3, t50_ms: 0.1}
+  nogo_interval: {level: 0.95, block_minutes: 15, resamples: 2000}  # added: defines the no-go bootstrap interval
+  weak_go:                      # added: operationalises the PRD's qualitative rule; Abhay signs off at G1
+    onset_minutes: 15
+    episode_gap_minutes: 5
+    dose_label: L50             # A_worst once tier 2 exists (reported; does not change the day-1 verdict)
+    dose_quantile: 0.6667       # top tercile
+    p: 0.05
+    control_ratio_max: 0.25
 gate0:                          # added: PRD Gate 0 criterion, plus the clock-offset review margin
   mode_window_ms: [3.9, 4.6]
   review_margin_us: 200

@@ -92,7 +92,7 @@ def _fmt(x: float) -> str:
 
 
 def test_human_table_states_config_values(cfg: ProjectConfig) -> None:
-    text = PRECOMMIT.read_text(encoding="utf-8")
+    text = " ".join(PRECOMMIT.read_text(encoding="utf-8").split())  # ignore line wrapping
     go, nogo = cfg.killtest.go, cfg.killtest.nogo
     for phrase in (
         f"up ≥ {_fmt(go.slow_share_pp)} percentage points",
@@ -111,5 +111,16 @@ def test_human_table_states_config_values(cfg: ProjectConfig) -> None:
         f"**±{_fmt(cfg.corridor.sensitivity_buffer_km)} km** corridor buffer",
         f"(**${_fmt(cfg.budget_usd_ceiling or 0)}**)",
         "**{} to {} ms**".format(*map(_fmt, cfg.secondary.alt_baseline_ms)),
+        f"p < **{_fmt(cfg.killtest.weak_go.p)}**",
+        f"control ratio < **{_fmt(cfg.killtest.weak_go.control_ratio_max)}**",
+        f"first **{cfg.killtest.weak_go.onset_minutes} minutes**",
+        f"at most **{cfg.killtest.weak_go.episode_gap_minutes} minutes**",
+        f"quantile ≥ **{_fmt(cfg.killtest.weak_go.dose_quantile)}**",
+        f"of `{cfg.killtest.weak_go.dose_label}`",
+        f"**{_fmt(cfg.killtest.nogo_interval.level * 100)}%** percentile interval",
+        f"**{cfg.killtest.nogo_interval.block_minutes}-minute** blocks",
+        f"**{cfg.killtest.nogo_interval.resamples:,}** resamples",
+        f"squared **{cfg.matching.rv_sample_seconds}-second** log changes",
+        "**Gate 0 → Go → Weak go → No-go → inconclusive.**",
     ):
         assert phrase in text, phrase

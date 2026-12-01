@@ -16,7 +16,7 @@ import re
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import polars as pl
@@ -367,6 +367,9 @@ class MatchingConfig(_Model):
     dry_days: PositiveInt
     within_weeks: PositiveInt
     vol_terciles: bool
+    rv_sample_seconds: PositiveInt
+    """``realized_vol`` = sqrt of the sum of squared log changes of the trigger
+    instrument's top-of-book mid, sampled every ``rv_sample_seconds`` within the minute."""
 
 
 class GoThresholds(_Model):
@@ -386,12 +389,43 @@ class NoGoThresholds(_Model):
     t50_ms: PositiveFloat
 
 
+class NoGoInterval(_Model):
+    """Interval for the no-go rule: percentile interval of a moving-block bootstrap of
+    minutes within each storm/dry pair (rain and matched dry minutes resampled jointly)."""
+
+    level: float = Field(gt=0, lt=1)
+    block_minutes: PositiveInt
+    resamples: PositiveInt
+
+
+class WeakGoRule(_Model):
+    """Operationalisation of the PRD's qualitative weak-go rule (subject to G1 sign-off).
+
+    Applies when Go fails and, in the onset subset or the top dose bin, the pooled effect
+    reaches the go magnitude with permutation p < ``p`` and control ratio below
+    ``control_ratio_max``.
+    """
+
+    onset_minutes: PositiveInt
+    """Onset window: the first minutes after a rain episode begins."""
+    episode_gap_minutes: NonNegativeInt
+    """Rain minutes separated by gaps of at most this many minutes form one episode."""
+    dose_label: Literal["L50", "A_worst"]
+    """Dose variable for the verdict (tier 1: L50; A_worst is reported once tier 2 exists)."""
+    dose_quantile: float = Field(gt=0, lt=1)
+    """Rain minutes at or above this quantile of ``dose_label`` form the top dose bin."""
+    p: float = Field(gt=0, lt=1)
+    control_ratio_max: float = Field(gt=0, le=1)
+
+
 class KilltestConfig(_Model):
     """Pre-registered kill-test parameters; mirrored in PRECOMMIT.md."""
 
     permutations: PositiveInt
     go: GoThresholds
     nogo: NoGoThresholds
+    nogo_interval: NoGoInterval
+    weak_go: WeakGoRule
 
     @model_validator(mode="after")
     def _nogo_below_go(self) -> Self:
@@ -399,6 +433,8 @@ class KilltestConfig(_Model):
             raise ValueError("nogo.slow_share_pp must be below go.slow_share_pp")
         if not self.nogo.t50_ms < self.go.t50_ms:
             raise ValueError("nogo.t50_ms must be below go.t50_ms")
+        if not self.go.p <= self.weak_go.p:
+            raise ValueError("weak_go.p must not be stricter than go.p")
         return self
 
 
