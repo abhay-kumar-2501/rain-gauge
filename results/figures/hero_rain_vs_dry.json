@@ -1,0 +1,55 @@
+{
+  "description": "Pooled ES->SPY response, kill-test rain minutes vs matched dry minutes (descriptive, post hoc; not a test).",
+  "normalisation": "sum of replicate-0 counts over minutes; minus mean of alt baseline [-3.4, -0.6] ms; divided by mass in [3.8, 5.5] + [5.5, 9.0] ms",
+  "rain_rule": "storm-day L50 > 10.0 km; minute kept only if not excluded on either day",
+  "pairs": [
+    {
+      "storm": "2025-06-30",
+      "dry": "2025-06-02",
+      "selected_minutes": 163,
+      "used_minutes": 159
+    },
+    {
+      "storm": "2025-07-25",
+      "dry": "2025-07-18",
+      "selected_minutes": 166,
+      "used_minutes": 164
+    },
+    {
+      "storm": "2025-06-26",
+      "dry": "2025-06-12",
+      "selected_minutes": 126,
+      "used_minutes": 122
+    }
+  ],
+  "minutes": 445,
+  "summary": {
+    "rain": {
+      "slow_window_share": 0.1250330820729472,
+      "peak_bin_lower_edge_ms": 3.95
+    },
+    "dry": {
+      "slow_window_share": 0.09743159562135331,
+      "peak_bin_lower_edge_ms": 4.2
+    }
+  },
+  "storm_day_no_rain_minutes": {
+    "minutes": 671,
+    "summary": {
+      "rain": {
+        "slow_window_share": 0.0841757188873467,
+        "peak_bin_lower_edge_ms": 3.95
+      },
+      "dry": {
+        "slow_window_share": 0.07240589772579699,
+        "peak_bin_lower_edge_ms": 4.2
+      }
+    },
+    "note": "storm-day minutes with L50 known and not above the threshold (key 'rain' = storm day) vs the same minutes on the matched dry day"
+  },
+  "provenance": {
+    "pipeline_commit": "9e7d7b4f16565ef8a7d33f14314315de583cc956",
+    "precommit_tag": "precommit-v1",
+    "precommit_commit": "84cb06fadbfae00d18b763f172411b1374dab3b2"
+  }
+}

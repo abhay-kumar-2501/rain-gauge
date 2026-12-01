@@ -1,13 +1,54 @@
-# Does rain slow the Chicago–New Jersey trade? A pre-registered null
+# Does heavy rain slow Wall Street's fastest connection?
+
+**No. Not by any amount I could detect.**
+
+<p align="center">
+  <img src="results/figures/hero_rain_vs_dry.png" width="100%"
+       alt="Two nearly identical curves: how fast prices in New Jersey react to price moves in Chicago, during heavy rain on the route and on matched dry days. Both peak just under 4 milliseconds; neither shows a bump near the 6.5 millisecond fiber delay.">
+</p>
+
+<sub>Real exchange data, not a simulation. The two lines lie almost on top of each other, and no bump appears in the fiber zone. [How the chart is built](#the-response-curve-in-rain-and-dry-minutes-descriptive-post-hoc)</sub>
+
+- **The setup.** Trading firms beam price signals between Chicago and New Jersey over chains
+  of microwave towers. It takes about 4 milliseconds (thousandths of a second), against
+  about 6.5 by fiber cable.
+- **The question.** Heavy rain weakens microwave signals, and in 2011–12 heavy rain on this
+  route measurably changed how the market traded. So when big storms sat on the route in
+  summer 2025, did the fastest connection slow down?
+- **The answer.** No detectable slowdown. The fastest reactions kept arriving just under
+  4 ms, rain or shine. The likely reason: at least nine competing tower networks crossed the
+  route in a 2020 count, and a storm covers only a small piece of the 1,181 km path.
+
+**In numbers**
+
+- **445 storm minutes on 3 storm days,** chosen by a radar rule, each compared with the same
+  minutes on a matched dry day.
+- **Rules fixed before any data was bought:** pass/fail thresholds were frozen in git
+  first; the market data cost $15.09.
+- **How big a slowdown could hide?** Under a simple model in which some of the market's fast
+  reactions are delayed to fiber speed, the cleanest measure rules out more than about 4% of
+  them being delayed (25% on the noisier measure chosen in advance).
+  [Details](#sensitivity-how-big-a-fiber-shift-could-i-have-missed-post-hoc).
+
+**Read on:** [the detailed summary](#the-detailed-write-up) ·
+[how I tested it](#how-i-tested-it) · [results](#results) ·
+[how big a slowdown I could have missed](#sensitivity-how-big-a-fiber-shift-could-i-have-missed-post-hoc) ·
+[why no effect is the expected answer](#why-the-null-is-the-expected-answer) ·
+[reproduce it](#reproduce)
+
+---
+
+## The detailed write-up
 
 I tested whether heavy rain along the 1,181 km microwave path from CME's data centre in
-Aurora, Illinois to Nasdaq's in Carteret, New Jersey slows high-frequency ES→SPY lead-lag,
-by knocking out microwave hops and pushing traffic onto slower fiber. I found no
-detectable effect. The verdict, computed by code from thresholds I froze and tagged in git
-before buying any market data, is **null** (pre-registered rule: inconclusive, which is
-scored as null). The takeaway: the speed-of-light microwave edge at about 3.95 ms survives
-corridor storms, which is what you would expect if many redundant wireless routes cross
-the corridor.
+Aurora, Illinois to Nasdaq's in Carteret, New Jersey slows high-frequency **ES→SPY
+lead-lag**: how quickly SPY (the S&P 500 exchange-traded fund, quoted at Nasdaq) responds to
+moves in ES (the S&P 500 E-mini future, traded at CME). The mechanism would be rain knocking
+out microwave hops and pushing traffic onto slower fiber. I found no detectable effect. The
+verdict, computed by code from thresholds I froze and tagged in git before buying any
+market data, is **null** (pre-registered rule: inconclusive, which is scored as null). The
+takeaway: the speed-of-light microwave edge at about 3.95 ms survives corridor storms,
+which is what you would expect if many redundant wireless routes cross the corridor.
 
 Total market-data cost: $15.09 (36 Databento requests, 12 trading days).
 
@@ -27,7 +68,7 @@ Total market-data cost: $15.09 (36 Databento requests, 12 trading days).
 The hypothesis: in rain minutes, some ES→SPY responses should move from the ~4 ms
 microwave mode to a ~6.5 ms fiber mode. The original plan is in [`docs/prd/`](docs/prd/).
 
-## Method
+## How I tested it
 
 **Data.**
 - CME Globex MDP3 (ES and NQ front month) and Nasdaq TotalView-ITCH (SPY), MBP-1, from
@@ -81,6 +122,28 @@ quote responses at 4.225 ms, which is where the reported mode lands (FWHM 0.509 
 dates logged, both modes sit at ±3.975 ms. Gate 0 **passed**
 ([`results/gate0_2025-06-02.json`](results/gate0_2025-06-02.json)). The fiber window
 5.5–9.0 ms is nearly empty on the clear day.
+
+### The response curve in rain and dry minutes (descriptive, post hoc)
+
+The chart at the top pools the kill test's own sample: the 445 rain minutes (`L50` > 10 km,
+minutes excluded on either day of a pair dropped) on the three storm days, and the same
+clock minutes on each matched dry day. For each side the raw signed ES→SPY counts are summed
+over minutes, the mean level of the clean baseline window (−3.4 to −0.6 ms) is subtracted,
+and the curve is divided by its mass in 3.8–9.0 ms, so the shaded area is the pooled
+`slow_share` on the clean baseline. It is generated by `make figures`
+([`pipeline/analysis/figures_public.py`](pipeline/analysis/figures_public.py); numbers in
+[`results/figures/hero_rain_vs_dry.json`](results/figures/hero_rain_vs_dry.json)).
+
+- Both curves have their leading peak in the 3.95–4.00 ms bin. The dry curve's highest bin
+  is the 4.20 ms quote-response peak, which dominates on busy days; storm minutes were
+  quieter.
+- Pooled slow-window share: 12.5% in rain minutes vs 9.7% in matched dry minutes. The excess
+  is spread thinly from about 6 to 12 ms (0.3 pp in 5.5–6 ms, 0.3 pp in 6–7 ms, 1.2 pp in
+  7–8 ms, 0.9 pp in 8–9 ms), not a peak near 6.5 ms. Storm-day minutes *without* rain also
+  show a heavier pooled tail than their dry twins (8.4% vs 7.2%, 671 minutes), so part of the gap is likely the storm day itself (for example, its lower activity) rather than rain on the path.
+- The pooled share weights minutes by response mass and is not the pre-registered
+  estimator, which averages per-minute differences: +1.3 pp, 95% interval [−1.0, +3.4],
+  p = 0.53 (table below).
 
 ### Kill test: null
 
@@ -136,6 +199,12 @@ does not move. The injection model is also one stylised fallback; a reroute onto
 slower wireless route (microseconds, not milliseconds) is invisible to this design.
 
 ## Why the null is the expected answer
+
+<p align="center">
+  <img src="results/figures/route_schematic.svg" width="100%"
+       alt="Schematic, not a map: five microwave routes and one fiber route between Chicago and New Jersey; a storm cell 10 to 30 km across, drawn to scale, covers a short stretch of one microwave route.">
+</p>
+
 
 - **Route redundancy.** IMC 2020 counted nine connected licensed microwave networks between
   CME and New Jersey in April 2020; by 2025 the reviewers' estimate is ten or more,
@@ -194,6 +263,7 @@ make check          # ruff, mypy (strict), pytest: what CI runs
 make market-price   # dry run: resolves symbols and prices every request, buys nothing
 make killtest       # buys market data (cost-guarded), radar, features, Gate 0, kill test
 make injection      # post-hoc signal-injection sensitivity analysis
+make figures        # the response-curve chart at the top of this README
 ```
 
 Storm and dry dates are already in `config/project.yaml`, written by the radar scan
@@ -223,4 +293,6 @@ comparison; I dropped both after the null.
 
 ## Licence
 
-No licence is granted yet. All rights reserved until a licence file is added.
+The code, reports and figures in this repository are released under the [MIT licence](LICENSE).
+Raw market data is not included and is not covered by this licence: it comes from
+Databento under Databento's own terms and is not redistributed here.
