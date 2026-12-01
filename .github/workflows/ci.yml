@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python (lint, types, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Install locked dependencies
+        run: uv sync --frozen
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: Ruff format
+        run: uv run ruff format --check .
+
+      - name: mypy
+        run: uv run mypy
+
+      - name: pytest
+        run: uv run pytest --cov --cov-report=term-missing
+
+  site:
+    name: Site (check, build, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v7
+
+      # Lanes D and E scaffold site/ later; until then every step below is skipped.
+      - name: Note when the site is not scaffolded yet
+        if: hashFiles('site/package.json') == ''
+        working-directory: .
+        run: echo "site/package.json not found; skipping site steps"
+
+      - name: Set up Node
+        if: hashFiles('site/package.json') != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install
+        if: hashFiles('site/package.json') != ''
+        run: npm ci
+
+      - name: Check
+        if: hashFiles('site/package.json') != ''
+        run: npm run check
+
+      - name: Build
+        if: hashFiles('site/package.json') != ''
+        run: npm run build
+
+      - name: Test
+        if: hashFiles('site/package.json') != ''
+        run: npm test
