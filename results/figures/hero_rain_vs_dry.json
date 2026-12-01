@@ -48,7 +48,7 @@
     "note": "storm-day minutes with L50 known and not above the threshold (key 'rain' = storm day) vs the same minutes on the matched dry day"
   },
   "provenance": {
-    "pipeline_commit": "12b0c9569ca6999f8badcb86edceb827e44f190b",
+    "pipeline_commit": "9e7d7b4f16565ef8a7d33f14314315de583cc956",
     "precommit_tag": "precommit-v1",
     "precommit_commit": "84cb06fadbfae00d18b763f172411b1374dab3b2"
   }
