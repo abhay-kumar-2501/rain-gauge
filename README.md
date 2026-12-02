@@ -2,7 +2,7 @@
 
 **No. Not by any amount I could detect.**
 
-**Live page:** [abhay-kumar-2501.github.io/rain-gauge](https://abhay-kumar-2501.github.io/rain-gauge/)
+**Live page:** [abhay-kumar.com/rain-gauge](https://abhay-kumar.com/rain-gauge/)
 
 <p align="center">
   <img src="results/figures/hero_rain_vs_dry.png" width="100%"
